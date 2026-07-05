@@ -117,7 +117,7 @@ public class LoadTestPaymentService implements PaymentService {
     }
 
     private void maybeFailPaymentCreation() {
-        double failureRate = Math.max(0, Math.min(1, properties.failureRate()));
+        double failureRate = Math.clamp(properties.failureRate(), 0, 1);
         if (failureRate > 0 && ThreadLocalRandom.current().nextDouble() < failureRate) {
             throw new ResponseStatusException(BAD_GATEWAY, "Load-test payment failure");
         }

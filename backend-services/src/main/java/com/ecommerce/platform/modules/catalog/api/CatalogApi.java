@@ -108,9 +108,7 @@ public class CatalogApi {
         }
 
         for (ProductImageRow row : productRepository.findImageRowsByProductIds(productIds)) {
-            if (primaryImages.get(row.productId()) == null) {
-                primaryImages.put(row.productId(), row.imageUrl());
-            }
+            primaryImages.computeIfAbsent(row.productId(), k -> row.imageUrl());
         }
 
         return primaryImages;
@@ -135,9 +133,6 @@ public class CatalogApi {
         if (discount.getStartDate() != null && discount.getStartDate().isAfter(today)) {
             return false;
         }
-        if (discount.getEndDate() != null && discount.getEndDate().isBefore(today)) {
-            return false;
-        }
-        return true;
+        return discount.getEndDate() == null || !discount.getEndDate().isBefore(today);
     }
 }

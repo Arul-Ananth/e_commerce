@@ -77,31 +77,31 @@ public class JwtService {
 
     private BigDecimal readBigDecimal(Claims claims, String claimName) {
         Object value = claims.get(claimName);
-        if (value == null) {
-            return BigDecimal.ZERO;
-        }
-        if (value instanceof BigDecimal bigDecimal) {
-            return bigDecimal;
-        }
-        if (value instanceof Number number) {
-            return BigDecimal.valueOf(number.doubleValue());
-        }
-        return new BigDecimal(String.valueOf(value));
+        return switch (value) {
+            case null -> BigDecimal.ZERO;
+            case BigDecimal bigDecimal -> bigDecimal;
+            case Number number -> BigDecimal.valueOf(number.doubleValue());
+            default -> new BigDecimal(String.valueOf(value));
+        };
     }
 
     private LocalDate readLocalDate(Claims claims, String claimName) {
         Object value = claims.get(claimName);
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof LocalDate localDate) {
-            return localDate;
-        }
-        if (value instanceof Map<?, ?> dateMap && dateMap.get("year") != null) {
-            int year = Integer.parseInt(String.valueOf(dateMap.get("year")));
-            int month = Integer.parseInt(String.valueOf(dateMap.get("monthValue")));
-            int day = Integer.parseInt(String.valueOf(dateMap.get("dayOfMonth")));
-            return LocalDate.of(year, month, day);
+        switch (value) {
+            case null -> {
+                return null;
+            }
+            case LocalDate localDate -> {
+                return localDate;
+            }
+            case Map<?, ?> dateMap when dateMap.get("year") != null -> {
+                int year = Integer.parseInt(String.valueOf(dateMap.get("year")));
+                int month = Integer.parseInt(String.valueOf(dateMap.get("monthValue")));
+                int day = Integer.parseInt(String.valueOf(dateMap.get("dayOfMonth")));
+                return LocalDate.of(year, month, day);
+            }
+            default -> {
+            }
         }
         return LocalDate.parse(String.valueOf(value));
     }
