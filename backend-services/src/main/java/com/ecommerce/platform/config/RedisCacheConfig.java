@@ -1,7 +1,5 @@
 package com.ecommerce.platform.config;
 
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 
 import java.time.Duration;
@@ -38,17 +36,12 @@ public class RedisCacheConfig implements CachingConfigurer {
 
     @Bean
     public RedisCacheConfiguration redisCacheConfiguration(
-            ObjectMapper objectMapper,
             @Value("${app.cache.default-ttl-minutes:10}") long defaultTtlMinutes
     ) {
-        ObjectMapper cacheObjectMapper = objectMapper.copy().findAndRegisterModules();
-        GenericJackson2JsonRedisSerializer.registerNullValueSerializer(cacheObjectMapper, null);
-        cacheObjectMapper.activateDefaultTyping(
-                cacheObjectMapper.getPolymorphicTypeValidator(),
-                ObjectMapper.DefaultTyping.NON_FINAL_AND_ENUMS,
-                JsonTypeInfo.As.PROPERTY
-        );
-        var serializer = new GenericJackson2JsonRedisSerializer(cacheObjectMapper);
+        var serializer = GenericJacksonJsonRedisSerializer.builder()
+                .enableUnsafeDefaultTyping()
+                .typePropertyName("@class")
+                .build();
 
         return RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(defaultTtlMinutes))

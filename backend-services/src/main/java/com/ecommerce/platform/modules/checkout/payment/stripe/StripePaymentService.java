@@ -63,8 +63,8 @@ public class StripePaymentService implements PaymentService {
                     event.eventId(),
                     type,
                     true,
-                    event.dataObject().path("id").asText(null),
-                    blankToNull(event.dataObject().path("payment_intent").asText(null)),
+                    event.dataObject().path("id").asString(null),
+                    blankToNull(event.dataObject().path("payment_intent").asString(null)),
                     PaymentStatus.SUCCEEDED,
                     "Stripe checkout session completed"
             );
@@ -76,7 +76,7 @@ public class StripePaymentService implements PaymentService {
                     event.eventId(),
                     type,
                     true,
-                    event.dataObject().path("id").asText(null),
+                    event.dataObject().path("id").asString(null),
                     null,
                     PaymentStatus.EXPIRED,
                     "Stripe checkout session expired"
@@ -90,7 +90,7 @@ public class StripePaymentService implements PaymentService {
                     type,
                     true,
                     null,
-                    blankToNull(event.dataObject().path("id").asText(null)),
+                    blankToNull(event.dataObject().path("id").asString(null)),
                     PaymentStatus.FAILED,
                     "Stripe payment failed"
             );

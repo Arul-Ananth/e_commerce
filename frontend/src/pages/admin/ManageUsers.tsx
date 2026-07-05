@@ -5,7 +5,7 @@ import FlagIcon from "@mui/icons-material/Flag";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { getAllUsers, deleteUser, flagUser, unflagUser, updateUserDiscount, setEmployeeRole, extractApiErrorMessage } from "../../api/ApiService";
-import { useAuth } from "../../global_component/AuthContext";
+import { useAuth } from "../../global_component/auth-context";
 import { hasRole } from "../../global_component/authUtils";
 import type { User } from "../../types/models";
 

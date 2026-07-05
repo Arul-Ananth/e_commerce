@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Box, CircularProgress, Toolbar } from "@mui/material";
 import ApiService from "../api/ApiService";
-import { useCart } from "../global_component/CartContext";
+import { useCart } from "../global_component/cart-context";
 
 const PENDING_CHECKOUT_ORDER_KEY = "pendingCheckoutOrderId";
 const MAX_STATUS_POLLS = 20;

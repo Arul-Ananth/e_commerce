@@ -2,8 +2,8 @@
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useNavigate } from "react-router-dom";
-import { useCart } from "../global_component/CartContext";
-import { useAuth } from "../global_component/AuthContext";
+import { useCart } from "../global_component/cart-context";
+import { useAuth } from "../global_component/auth-context";
 
 interface HeaderProps {
     onMenuClick: (nextState?: boolean) => void;

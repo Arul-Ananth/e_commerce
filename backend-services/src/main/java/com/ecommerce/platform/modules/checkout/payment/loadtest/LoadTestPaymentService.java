@@ -7,8 +7,8 @@ import com.ecommerce.platform.modules.checkout.payment.core.PaymentResponse;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentService;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -83,9 +83,9 @@ public class LoadTestPaymentService implements PaymentService {
             JsonNode root = objectMapper.readTree(request.payload());
             String eventId = textOrDefault(root, "eventId", "lt_evt_" + UUID.randomUUID());
             String eventType = textOrDefault(root, "eventType", "checkout.session.completed");
-            String sessionId = blankToNull(root.path("providerReferenceId").asText(null));
-            String paymentId = blankToNull(root.path("paymentReferenceId").asText(null));
-            PaymentStatus status = resolveStatus(eventType, root.path("status").asText(null));
+            String sessionId = blankToNull(root.path("providerReferenceId").asString(null));
+            String paymentId = blankToNull(root.path("paymentReferenceId").asString(null));
+            PaymentStatus status = resolveStatus(eventType, root.path("status").asString(null));
 
             return new PaymentVerifyResponse(
                     PaymentProvider.LOADTEST,
@@ -141,7 +141,7 @@ public class LoadTestPaymentService implements PaymentService {
     }
 
     private String textOrDefault(JsonNode root, String fieldName, String fallback) {
-        String value = root.path(fieldName).asText(null);
+        String value = root.path(fieldName).asString(null);
         return value == null || value.isBlank() ? fallback : value;
     }
 

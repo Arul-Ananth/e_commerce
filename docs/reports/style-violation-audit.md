@@ -1,5 +1,7 @@
 # Style and Convention Violation Audit
 
+> Historical snapshot: this report records repository state on 2026-06-24 and is not the current status. See `remediation-2026-07-05.md` for the verified disposition of these findings.
+
 Date: 2026-06-24
 
 ## Scope

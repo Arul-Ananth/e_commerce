@@ -1,6 +1,6 @@
 package com.ecommerce.platform.catalog;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ecommerce.platform.modules.catalog.model.Product;
 import com.ecommerce.platform.modules.users.model.User;
 import com.ecommerce.platform.testsupport.IntegrationTestBase;

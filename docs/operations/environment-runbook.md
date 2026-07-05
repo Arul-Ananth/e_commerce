@@ -1,5 +1,13 @@
 # Environment Runbook
 
+## Toolchain Requirements
+
+- Java 25
+- Maven 3.6.3 or newer
+- Node.js 20.19+ or 22.12+
+- Docker for `mvn verify` and its Testcontainers-backed integration tests
+- MySQL 8 and Redis for normal local runtime
+
 ## Backend Secrets File
 
 Local backend secrets are loaded from `backend-services/secrets.properties` when the backend starts from either `backend-services/` or the repository root.
@@ -101,7 +109,7 @@ Use Linux paths in WSL. For example, use `/mnt/c/Dev/e_commerce/backend-services
 ## Cross-Platform Notes
 
 - The backend is cross-platform when Java 25, Maven, MySQL, Redis, and media paths are configured for the host OS.
-- The frontend is cross-platform when Node.js/npm are installed.
+- The frontend is cross-platform with Node.js 20.19+ or 22.12+ and npm.
 - `stripe-listen.bat` is Windows-specific. Use the Stripe CLI directly on Linux/WSL instead of the batch file.
 - Nginx deployment scripts under `nginx/` are Linux/WSL-oriented shell scripts.
 - `file:` media resource locations are OS-sensitive. Prefer the default relative path or set `APP_MEDIA_RESOURCE_LOCATION` per environment.
@@ -132,6 +140,19 @@ Use Linux paths in WSL. For example, use `/mnt/c/Dev/e_commerce/backend-services
 ### Java target mismatch
 - Symptom: Maven fails with `release version 25 not supported`
 - Fix: install/configure Java 25 for native project builds
+
+### Docker unavailable during `mvn verify`
+- Symptom: Testcontainers reports that it could not find a valid Docker environment
+- Meaning: Failsafe discovered the integration tests, but Docker is not running or is inaccessible
+- Fix: start Docker Desktop or another compatible Docker engine, verify `docker info`, then rerun `mvn verify`
+
+## Validation Commands
+
+`mvn test` runs the unit and architecture tests. It does not run classes named `*IT`.
+
+`mvn verify` runs the unit tests and all Testcontainers integration tests through Maven Failsafe. Use it as the complete backend gate.
+
+The frontend currently has no automated test suite. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`, and the manual smoke checklist under `docs/frontend/` until E2E coverage is added.
 
 ## Current Notes: Load-Test Payment Gateway
 

@@ -9,7 +9,7 @@ import com.ecommerce.platform.modules.checkout.payment.stripe.StripeCheckoutSess
 import com.ecommerce.platform.modules.users.model.User;
 import com.ecommerce.platform.testsupport.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;

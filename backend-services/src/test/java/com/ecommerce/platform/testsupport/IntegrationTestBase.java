@@ -11,20 +11,23 @@ import com.ecommerce.platform.modules.users.model.User;
 import com.ecommerce.platform.modules.users.repository.RoleRepository;
 import com.ecommerce.platform.modules.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.MySQLContainer;
+import org.springframework.util.FileSystemUtils;
+import org.junit.jupiter.api.AfterAll;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Testcontainers
 @SpringBootTest
@@ -32,9 +35,13 @@ import java.util.Set;
 public abstract class IntegrationTestBase {
 
     @Container
-    static final MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+    static final MySQLContainer mysql = new MySQLContainer("mysql:8.0");
 
-    private static final String UPLOAD_DIR = Path.of(System.getProperty("java.io.tmpdir"), "ecommerce-test-uploads")
+    private static final Path UPLOAD_PATH = Path.of(
+            System.getProperty("java.io.tmpdir"),
+            "ecommerce-test-uploads-" + UUID.randomUUID()
+    ).toAbsolutePath();
+    private static final String UPLOAD_DIR = UPLOAD_PATH
             .toAbsolutePath()
             .toString();
     private static final String RESOURCE_LOCATION = Path.of(UPLOAD_DIR).toUri().toString();
@@ -90,6 +97,11 @@ public abstract class IntegrationTestBase {
 
     protected String tokenFor(User user) {
         return jwtService.generateToken(toIdentity(user));
+    }
+
+    @AfterAll
+    static void cleanUploadDirectory() {
+        FileSystemUtils.deleteRecursively(UPLOAD_PATH.toFile());
     }
 
     protected UserIdentity toIdentity(User user) {

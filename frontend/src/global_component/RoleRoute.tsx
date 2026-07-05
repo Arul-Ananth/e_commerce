@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "./auth-context";
 import { buildLoginRedirectPath, hasAnyRole } from "./authUtils";
 
 interface RoleRouteProps {

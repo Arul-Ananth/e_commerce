@@ -26,7 +26,7 @@ Full-stack e-commerce application with a React frontend, a Spring Boot backend, 
 ## Stack
 
 - Frontend: React, TypeScript, Vite, MUI
-- Backend: Spring Boot 3.5, Java 25
+- Backend: Spring Boot 4.1, Java 25
 - Database: MySQL 8
 - Cache: Redis
 - Reverse proxy: Nginx
@@ -49,9 +49,10 @@ Full-stack e-commerce application with a React frontend, a Spring Boot backend, 
 
 - Java 25 for the backend target
 - Maven
-- Node.js 18+
+- Node.js 20.19+ or 22.12+
 - MySQL 8
 - Redis 7-compatible server
+- Docker for the complete Testcontainers-backed backend verification suite
 
 ### 1. Initialize the database
 
@@ -111,7 +112,7 @@ The backend uses Redis only as a performance cache. MySQL remains the source of 
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm start
 ```
 
@@ -120,6 +121,33 @@ Frontend default URL:
 ```text
 http://localhost:5173
 ```
+
+### 5. Validate the repository
+
+Frontend validation intentionally excludes automated UI tests until the planned E2E suite is added:
+
+```bash
+cd frontend
+npm run lint
+npm run typecheck
+npm run build
+npm audit --omit=dev
+```
+
+Backend unit and architecture tests do not require Docker:
+
+```bash
+cd backend-services
+mvn test
+```
+
+The complete backend suite requires a working Docker engine because the integration tests use Testcontainers:
+
+```bash
+mvn verify
+```
+
+Until E2E coverage is added, follow `docs/frontend/manual-smoke-checklist.md` for frontend workflow validation.
 
 ## Deployment Notes
 
@@ -168,7 +196,7 @@ Passwords are bcrypt-hashed in the SQL seed file. If you need the plain-text tes
 ## Known Setup Pitfalls
 
 - The backend default runtime uses `spring.jpa.hibernate.ddl-auto=validate`, so schema drift will fail startup.
-- Java 21 can compile the code for local validation with overrides, but the project target remains Java 25.
+- Spring Boot 4.1 uses Spring Framework 7, Jakarta EE 11, and the Servlet 6.1 baseline.
 - For WSL/Linux runs, use Linux paths such as `/mnt/c/Dev/e_commerce`; do not use PowerShell syntax like `$env:...`.
 - The default media path is relative to `backend-services`, so run the backend from that directory or set `APP_MEDIA_RESOURCE_LOCATION` explicitly.
 - If Redis logs `missing type id property '@class'`, Redis is reachable but contains stale serialized cache entries. Clear local Redis and retry.

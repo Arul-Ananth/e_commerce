@@ -1,7 +1,7 @@
 ﻿import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { useAuth } from "../global_component/AuthContext";
+import { useAuth } from "../global_component/auth-context";
 import ApiService, { extractApiErrorMessage } from "../api/ApiService";
 import { Box, Button, TextField, Typography, Paper, Alert, Container } from "@mui/material";
 import type { LoginRequest } from "../types/models";

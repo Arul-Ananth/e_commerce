@@ -7,7 +7,7 @@ import com.ecommerce.platform.modules.checkout.payment.core.PaymentRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.loadtest.LoadTestPaymentProperties;
 import com.ecommerce.platform.modules.checkout.payment.loadtest.LoadTestPaymentService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 

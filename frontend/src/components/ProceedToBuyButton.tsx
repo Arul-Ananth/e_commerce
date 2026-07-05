@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../global_component/AuthContext";
+import { useAuth } from "../global_component/auth-context";
 import { redirectToLogin } from "../global_component/authUtils";
 
 interface ProceedToBuyButtonProps {

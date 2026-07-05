@@ -1,7 +1,7 @@
 package com.ecommerce.platform.modules.checkout.payment.stripe;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -73,9 +73,9 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
 
         try {
             JsonNode root = objectMapper.readTree(responseBody);
-            String sessionId = root.path("id").asText(null);
-            String checkoutUrl = root.path("url").asText(null);
-            String paymentIntentId = root.path("payment_intent").asText(null);
+            String sessionId = root.path("id").asString(null);
+            String checkoutUrl = root.path("url").asString(null);
+            String paymentIntentId = root.path("payment_intent").asString(null);
             Instant expiresAt = root.hasNonNull("expires_at")
                     ? Instant.ofEpochSecond(root.path("expires_at").asLong())
                     : null;

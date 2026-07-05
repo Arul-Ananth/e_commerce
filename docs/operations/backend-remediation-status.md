@@ -1,6 +1,6 @@
 # Backend Remediation Status
 
-Date: 2026-03-31
+Date: 2026-07-05
 
 ## Implemented
 1. Security
@@ -33,5 +33,9 @@ Date: 2026-03-31
 - Schema changes must be reflected in `DatabaseInit.sql`, `DatabaseUpgrade.sql`, and the DB change log.
 
 ## Validation Snapshot
-- Backend compile and tests have been validated locally using Java 21 compiler overrides because the installed JDK is 21 while the project target remains Java 25.
+- The backend targets Spring Boot 4.1 and Java 25.
+- `mvn test` passes all 9 unit and architecture tests on Java 25.
+- Maven Failsafe discovers all 8 `*IT` integration-test classes during `mvn verify`.
+- Full integration execution requires Docker; the latest local verification reached all 8 classes but could not start MySQL because Docker was unavailable.
+- The packaged Boot 4.1 application starts successfully against the local MySQL 8.4 schema. Redis was unavailable during that smoke check, so Actuator correctly reported an unhealthy dependency.
 - Frontend route, auth, and API usage behavior are now documented under `docs/frontend/`.

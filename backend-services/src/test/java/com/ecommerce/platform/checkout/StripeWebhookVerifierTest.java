@@ -1,6 +1,6 @@
 package com.ecommerce.platform.checkout;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ecommerce.platform.modules.checkout.payment.stripe.StripeProperties;
 import com.ecommerce.platform.modules.checkout.payment.stripe.StripeWebhookEvent;
 import com.ecommerce.platform.modules.checkout.payment.stripe.StripeWebhookVerifier;
@@ -59,7 +59,7 @@ class StripeWebhookVerifierTest {
 
         assertEquals("evt_123", event.eventId());
         assertEquals("checkout.session.completed", event.type());
-        assertEquals("cs_test_123", event.dataObject().path("id").asText());
+        assertEquals("cs_test_123", event.dataObject().path("id").asString());
     }
 
     @Test

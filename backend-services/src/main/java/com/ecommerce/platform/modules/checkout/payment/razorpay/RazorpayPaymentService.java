@@ -1,7 +1,7 @@
 package com.ecommerce.platform.modules.checkout.payment.razorpay;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.ecommerce.platform.modules.checkout.model.PaymentProvider;
 import com.ecommerce.platform.modules.checkout.model.PaymentStatus;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentRequest;
@@ -79,13 +79,13 @@ public class RazorpayPaymentService implements PaymentService {
 
         try {
             JsonNode root = objectMapper.readTree(request.payload());
-            String eventId = root.path("payload").path("payment").path("entity").path("id").asText(null);
+            String eventId = root.path("payload").path("payment").path("entity").path("id").asString(null);
             if (eventId == null || eventId.isBlank()) {
                 eventId = "rzp_event_" + UUID.randomUUID();
             }
-            String eventType = root.path("event").asText("");
-            String orderId = blankToNull(root.path("payload").path("payment").path("entity").path("order_id").asText(null));
-            String paymentId = blankToNull(root.path("payload").path("payment").path("entity").path("id").asText(null));
+            String eventType = root.path("event").asString("");
+            String orderId = blankToNull(root.path("payload").path("payment").path("entity").path("order_id").asString(null));
+            String paymentId = blankToNull(root.path("payload").path("payment").path("entity").path("id").asString(null));
 
             if ("payment.captured".equals(eventType) || "order.paid".equals(eventType)) {
                 return new PaymentVerifyResponse(

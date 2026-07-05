@@ -1,16 +1,6 @@
-﻿import { createTheme, ThemeProvider, CssBaseline } from "@mui/material";
+import { CssBaseline, ThemeProvider } from "@mui/material";
 import type { PropsWithChildren } from "react";
-
-export const theme = createTheme({
-    palette: {
-        mode: "dark",
-        primary: { main: "#1976d2" },
-        background: {
-            default: "#121212",
-            paper: "#1e1e1e",
-        },
-    },
-});
+import theme from "./theme";
 
 export function AppThemeProvider({ children }: PropsWithChildren) {
     return (
@@ -20,5 +10,3 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
         </ThemeProvider>
     );
 }
-
-export default theme;

@@ -7,8 +7,8 @@ import FlashOnIcon from "@mui/icons-material/FlashOn";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 
 import { fetchProduct, fetchReviews } from "../api/ApiService";
-import { useCart } from "../global_component/CartContext";
-import { useAuth } from "../global_component/AuthContext";
+import { useCart } from "../global_component/cart-context";
+import { useAuth } from "../global_component/auth-context";
 import { redirectToLogin } from "../global_component/authUtils";
 import type { Discount, Product, Review } from "../types/models";
 

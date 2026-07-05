@@ -1,6 +1,6 @@
 package com.ecommerce.platform.users;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ecommerce.platform.modules.users.model.User;
 import com.ecommerce.platform.testsupport.IntegrationTestBase;
 import org.junit.jupiter.api.Test;

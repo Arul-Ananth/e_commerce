@@ -15,6 +15,7 @@ This repository uses the root `docs/` directory as the source of truth for archi
 - `frontend/state-and-auth.md`: `AuthContext`, `CartContext`, token lifecycle, and access control behavior
 - `frontend/api-integration.md`: API prefixes, endpoint usage, and known frontend/backend coupling points
 - `frontend/page-flow.md`: page-to-endpoint interaction flows for key UI journeys
+- `frontend/manual-smoke-checklist.md`: temporary frontend validation checklist pending E2E coverage
 
 ## Operations
 
@@ -35,3 +36,5 @@ This repository uses the root `docs/` directory as the source of truth for archi
 - `reports/cart-auth-performance-audit.md`: cart, auth, query-shape, contention, caching, and virtual-thread audit
 - `reports/query-shape-followup-audit.md`: follow-up review of cart, catalog, product, review, and related query shapes
 - `reports/redundancy-readability-audit.md`: whole-codebase redundancy and readability findings
+- `reports/remediation-2026-07-05.md`: current dependency, framework, testing, bundle, and documentation remediation status
+- `reports/style-violation-audit.md`: historical audit snapshot retained for traceability

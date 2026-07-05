@@ -113,6 +113,8 @@ Recommendation:
 
 ## Validation Notes
 
+> Historical validation note: the commands below describe the environment available when this audit was written. Current validation uses Java 25; see `remediation-2026-07-05.md`.
+
 - Backend compile/test command succeeded locally with Java 21 overrides:
   - `mvn "-Djava.version=21" "-Dmaven.compiler.release=21" clean test`
 - Targeted integration tests are Docker/Testcontainers-backed and could not be executed in this environment because Docker was unavailable.

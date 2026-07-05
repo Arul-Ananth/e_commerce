@@ -1,16 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 import ApiService from "../api/ApiService";
 import type { User } from "../types/models";
-
-interface AuthContextValue {
-    isAuthenticated: boolean;
-    user: User | null;
-    login: (token: string, userData: User) => void;
-    logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import { AuthContext } from "./auth-context";
+import type { AuthContextValue } from "./auth-context";
 
 function isStoredUser(value: unknown): value is User {
     if (!value || typeof value !== "object") {
@@ -90,12 +83,4 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthContextValue {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error("useAuth must be used within AuthProvider");
-    }
-    return context;
 }

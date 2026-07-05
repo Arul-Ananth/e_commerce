@@ -1,6 +1,6 @@
 package com.ecommerce.platform.modules.checkout.payment.stripe;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 public record StripeWebhookEvent(
         String eventId,
