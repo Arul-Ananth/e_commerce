@@ -50,6 +50,7 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
         form.add("cancel_url", stripeProperties.cancelUrl());
         form.add("client_reference_id", String.valueOf(orderId));
         form.add("metadata[orderId]", String.valueOf(orderId));
+        form.add("payment_intent_data[metadata][orderId]", String.valueOf(orderId));
 
         for (int i = 0; i < lineItems.size(); i++) {
             StripeCheckoutLineItem item = lineItems.get(i);

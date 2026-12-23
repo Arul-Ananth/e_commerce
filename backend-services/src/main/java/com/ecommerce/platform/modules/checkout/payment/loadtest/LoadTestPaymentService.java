@@ -85,6 +85,7 @@ public class LoadTestPaymentService implements PaymentService {
             String eventType = textOrDefault(root, "eventType", "checkout.session.completed");
             String sessionId = blankToNull(root.path("providerReferenceId").asString(null));
             String paymentId = blankToNull(root.path("paymentReferenceId").asString(null));
+            Long merchantOrderId = readLong(root, "orderId");
             PaymentStatus status = resolveStatus(eventType, root.path("status").asString(null));
 
             return new PaymentVerifyResponse(
@@ -94,6 +95,7 @@ public class LoadTestPaymentService implements PaymentService {
                     isSupported(status),
                     sessionId,
                     paymentId,
+                    merchantOrderId,
                     status,
                     textOrDefault(root, "message", "Load-test webhook processed")
             );
@@ -143,6 +145,18 @@ public class LoadTestPaymentService implements PaymentService {
     private String textOrDefault(JsonNode root, String fieldName, String fallback) {
         String value = root.path(fieldName).asString(null);
         return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private Long readLong(JsonNode root, String fieldName) {
+        String value = blankToNull(root.path(fieldName).asString(null));
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private String blankToNull(String value) {

@@ -86,6 +86,7 @@ public class RazorpayPaymentService implements PaymentService {
             String eventType = root.path("event").asString("");
             String orderId = blankToNull(root.path("payload").path("payment").path("entity").path("order_id").asString(null));
             String paymentId = blankToNull(root.path("payload").path("payment").path("entity").path("id").asString(null));
+            Long merchantOrderId = readMerchantOrderId(root);
 
             if ("payment.captured".equals(eventType) || "order.paid".equals(eventType)) {
                 return new PaymentVerifyResponse(
@@ -95,6 +96,7 @@ public class RazorpayPaymentService implements PaymentService {
                         true,
                         orderId,
                         paymentId,
+                        merchantOrderId,
                         PaymentStatus.SUCCEEDED,
                         "Razorpay payment captured"
                 );
@@ -108,6 +110,7 @@ public class RazorpayPaymentService implements PaymentService {
                         true,
                         orderId,
                         paymentId,
+                        merchantOrderId,
                         PaymentStatus.FAILED,
                         "Razorpay payment failed"
                 );
@@ -120,6 +123,7 @@ public class RazorpayPaymentService implements PaymentService {
                     false,
                     orderId,
                     paymentId,
+                    merchantOrderId,
                     PaymentStatus.PENDING,
                     "Unhandled Razorpay event type"
             );
@@ -139,6 +143,26 @@ public class RazorpayPaymentService implements PaymentService {
             return null;
         }
         return value;
+    }
+
+    private Long readMerchantOrderId(JsonNode root) {
+        JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
+        String rawOrderId = blankToNull(paymentEntity.path("notes").path("orderId").asString(null));
+        if (rawOrderId == null) {
+            JsonNode orderEntity = root.path("payload").path("order").path("entity");
+            rawOrderId = blankToNull(orderEntity.path("notes").path("orderId").asString(null));
+            if (rawOrderId == null) {
+                rawOrderId = blankToNull(orderEntity.path("receipt").asString(null));
+            }
+        }
+        if (rawOrderId == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(rawOrderId);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private String hmacSha256Hex(String secret, String payload) {

@@ -10,6 +10,7 @@ public record PaymentVerifyResponse(
         boolean supportedEvent,
         String providerReferenceId,
         String paymentReferenceId,
+        Long merchantOrderId,
         PaymentStatus paymentStatus,
         String message
 ) {

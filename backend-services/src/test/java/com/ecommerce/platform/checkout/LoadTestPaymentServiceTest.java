@@ -47,7 +47,7 @@ class LoadTestPaymentServiceTest {
     @Test
     void verify_payment_accepts_signed_success_payload() {
         String payload = """
-                {"eventId":"evt_1","eventType":"checkout.session.completed","providerReferenceId":"lt_session_1","paymentReferenceId":"lt_payment_1"}
+                {"eventId":"evt_1","eventType":"checkout.session.completed","providerReferenceId":"lt_session_1","paymentReferenceId":"lt_payment_1","orderId":42}
                 """;
 
         var response = service.verifyPayment(new PaymentVerifyRequest(payload, hmacSha256Hex(SECRET, payload)));
@@ -55,6 +55,7 @@ class LoadTestPaymentServiceTest {
         assertEquals(PaymentProvider.LOADTEST, response.provider());
         assertEquals("evt_1", response.eventId());
         assertTrue(response.supportedEvent());
+        assertEquals(42L, response.merchantOrderId());
         assertEquals(PaymentStatus.SUCCEEDED, response.paymentStatus());
     }
 

@@ -65,6 +65,7 @@ public class StripePaymentService implements PaymentService {
                     true,
                     event.dataObject().path("id").asString(null),
                     blankToNull(event.dataObject().path("payment_intent").asString(null)),
+                    readMerchantOrderId(event),
                     PaymentStatus.SUCCEEDED,
                     "Stripe checkout session completed"
             );
@@ -78,6 +79,7 @@ public class StripePaymentService implements PaymentService {
                     true,
                     event.dataObject().path("id").asString(null),
                     null,
+                    readMerchantOrderId(event),
                     PaymentStatus.EXPIRED,
                     "Stripe checkout session expired"
             );
@@ -91,6 +93,7 @@ public class StripePaymentService implements PaymentService {
                     true,
                     null,
                     blankToNull(event.dataObject().path("id").asString(null)),
+                    readMerchantOrderId(event),
                     PaymentStatus.FAILED,
                     "Stripe payment failed"
             );
@@ -103,6 +106,7 @@ public class StripePaymentService implements PaymentService {
                 false,
                 null,
                 null,
+                readMerchantOrderId(event),
                 PaymentStatus.PENDING,
                 "Unhandled Stripe event type"
         );
@@ -113,5 +117,20 @@ public class StripePaymentService implements PaymentService {
             return null;
         }
         return value;
+    }
+
+    private Long readMerchantOrderId(StripeWebhookEvent event) {
+        String rawOrderId = blankToNull(event.dataObject().path("client_reference_id").asString(null));
+        if (rawOrderId == null) {
+            rawOrderId = blankToNull(event.dataObject().path("metadata").path("orderId").asString(null));
+        }
+        if (rawOrderId == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(rawOrderId);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 }
