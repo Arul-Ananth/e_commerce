@@ -3,6 +3,7 @@ package com.ecommerce.platform.modules.checkout.payment.stripe;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentLineItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -41,7 +42,7 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
 
     public StripeCheckoutSessionGateway(StripeProperties stripeProperties,
                                         ObjectMapper objectMapper,
-                                        RestClient.Builder restClientBuilder) {
+                                        ObjectProvider<RestClient.Builder> restClientBuilderProvider) {
         this.stripeProperties = stripeProperties;
         this.objectMapper = objectMapper;
 
@@ -49,7 +50,7 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
         requestFactory.setConnectTimeout(stripeProperties.connectTimeoutMs());
         requestFactory.setReadTimeout(stripeProperties.readTimeoutMs());
 
-        this.restClient = restClientBuilder
+        this.restClient = restClientBuilderProvider.getIfAvailable(RestClient::builder)
                 .baseUrl(stripeProperties.apiBaseUrl())
                 .requestFactory(requestFactory)
                 .build();
