@@ -1,22 +1,21 @@
 package com.ecommerce.platform.modules.checkout.payment.razorpay;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.ecommerce.platform.modules.checkout.model.PaymentProvider;
 import com.ecommerce.platform.modules.checkout.model.PaymentStatus;
+import com.ecommerce.platform.modules.checkout.payment.core.HmacSignatureVerifier;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentResponse;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentService;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
+import com.ecommerce.platform.modules.checkout.payment.core.WebhookPayloadUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -46,10 +45,11 @@ public class RazorpayPaymentService implements PaymentService {
         }
 
         String providerOrderId = "rzp_order_" + UUID.randomUUID();
-        String checkoutUrl = razorpayProperties.checkoutBaseUrl()
-                + "?orderRef=" + urlEncode(providerOrderId)
-                + "&orderId=" + request.orderId()
-                + "&keyId=" + urlEncode(razorpayProperties.keyId());
+        String checkoutUrl = UriComponentsBuilder.fromUriString(razorpayProperties.checkoutBaseUrl())
+                .queryParam("orderRef", providerOrderId)
+                .queryParam("orderId", request.orderId())
+                .queryParam("keyId", razorpayProperties.keyId())
+                .toUriString();
 
         return new PaymentResponse(
                 PaymentProvider.RAZORPAY,
@@ -71,22 +71,32 @@ public class RazorpayPaymentService implements PaymentService {
             throw new ResponseStatusException(BAD_REQUEST, "Missing X-Razorpay-Signature header");
         }
 
-        String expectedSignature = hmacSha256Hex(razorpayProperties.webhookSecret(), request.payload());
-        if (!MessageDigest.isEqual(expectedSignature.getBytes(StandardCharsets.UTF_8),
-                request.signature().getBytes(StandardCharsets.UTF_8))) {
+        String expectedSignature = HmacSignatureVerifier.hmacSha256Hex(
+                razorpayProperties.webhookSecret(),
+                request.payload(),
+                "Unable to verify Razorpay webhook signature"
+        );
+        if (!HmacSignatureVerifier.matchesHex(expectedSignature, request.signature())) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid Razorpay webhook signature");
         }
 
         try {
             JsonNode root = objectMapper.readTree(request.payload());
-            String eventId = root.path("payload").path("payment").path("entity").path("id").asString(null);
-            if (eventId == null || eventId.isBlank()) {
-                eventId = "rzp_event_" + UUID.randomUUID();
-            }
             String eventType = root.path("event").asString("");
-            String orderId = blankToNull(root.path("payload").path("payment").path("entity").path("order_id").asString(null));
-            String paymentId = blankToNull(root.path("payload").path("payment").path("entity").path("id").asString(null));
-            Long merchantOrderId = readMerchantOrderId(root);
+            JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
+            String orderId = WebhookPayloadUtils.blankToNull(paymentEntity.path("order_id").asString(null));
+            String paymentId = WebhookPayloadUtils.blankToNull(paymentEntity.path("id").asString(null));
+            String eventId = WebhookPayloadUtils.blankToNull(root.path("id").asString(null));
+            if (eventId == null) {
+                eventId = WebhookPayloadUtils.blankToNull(root.path("event_id").asString(null));
+            }
+            if (eventId == null && paymentId != null && !eventType.isBlank()) {
+                eventId = eventType + ":" + paymentId;
+            }
+            if (eventId == null) {
+                throw new ResponseStatusException(BAD_REQUEST, "Missing Razorpay webhook event ID");
+            }
+            Long merchantOrderId = readMerchantOrderId(root, paymentEntity);
 
             if ("payment.captured".equals(eventType) || "order.paid".equals(eventType)) {
                 return new PaymentVerifyResponse(
@@ -127,56 +137,20 @@ public class RazorpayPaymentService implements PaymentService {
                     PaymentStatus.PENDING,
                     "Unhandled Razorpay event type"
             );
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
+        } catch (JacksonException ex) {
             throw new ResponseStatusException(BAD_REQUEST, "Unable to parse Razorpay webhook payload");
         }
     }
 
-    private String urlEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank() || "null".equalsIgnoreCase(value)) {
-            return null;
-        }
-        return value;
-    }
-
-    private Long readMerchantOrderId(JsonNode root) {
-        JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
-        String rawOrderId = blankToNull(paymentEntity.path("notes").path("orderId").asString(null));
+    private Long readMerchantOrderId(JsonNode root, JsonNode paymentEntity) {
+        String rawOrderId = WebhookPayloadUtils.blankToNull(paymentEntity.path("notes").path("orderId").asString(null));
         if (rawOrderId == null) {
             JsonNode orderEntity = root.path("payload").path("order").path("entity");
-            rawOrderId = blankToNull(orderEntity.path("notes").path("orderId").asString(null));
+            rawOrderId = WebhookPayloadUtils.blankToNull(orderEntity.path("notes").path("orderId").asString(null));
             if (rawOrderId == null) {
-                rawOrderId = blankToNull(orderEntity.path("receipt").asString(null));
+                rawOrderId = WebhookPayloadUtils.blankToNull(orderEntity.path("receipt").asString(null));
             }
         }
-        if (rawOrderId == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(rawOrderId);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
-    }
-
-    private String hmacSha256Hex(String secret, String payload) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception ex) {
-            throw new ResponseStatusException(BAD_REQUEST, "Unable to verify Razorpay webhook signature");
-        }
+        return WebhookPayloadUtils.parseLongOrNull(rawOrderId);
     }
 }

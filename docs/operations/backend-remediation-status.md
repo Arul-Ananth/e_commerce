@@ -39,3 +39,12 @@ Date: 2026-07-05
 - Full integration execution requires Docker; the latest local verification reached all 8 classes but could not start MySQL because Docker was unavailable.
 - The packaged Boot 4.1 application starts successfully against the local MySQL 8.4 schema. Redis was unavailable during that smoke check, so Actuator correctly reported an unhealthy dependency.
 - Frontend route, auth, and API usage behavior are now documented under `docs/frontend/`.
+
+## Deferred TODOs
+- **RFC 9457 `ProblemDetail` migration**: Currently `GlobalExceptionHandler` returns the custom `ApiError` record to preserve frontend compatibility (`extractApiErrorMessage` reads `error.response.data.message`). Migrate to Spring Boot 4's native `ProblemDetail` (`ResponseEntityExceptionHandler`) together with a coordinated frontend update when ready.
+- **Phase 3 modernization (deferred)**:
+  - Migrate remaining raw `@Value` properties (`JwtService`, `SecurityConfig`, `RedisCacheConfig`, `StaticResourceConfig`, `ImageUploadController`, `PaymentServiceResolver`, `CheckoutService`) to `@Validated @ConfigurationProperties` records.
+  - Add `@Max` quantity bounds, `@Size`/`@Digits`/`List<@NotBlank String>` request validations, and `@Positive` path variable checks.
+  - Adopt Java 25 `switch` expressions, `Locale.ROOT` case conversions, single-division `BigDecimal` math, and injectable `Clock`.
+  - Publish domain events (`ProductDeletedEvent`, `PaymentSucceededEvent`) via `@TransactionalEventListener(phase = AFTER_COMMIT)` to decouple cross-module cache eviction and post-payment cart cleanup.
+  - Schema-level entity hardening (`@Version` on `Product`/`User`, explicit `@Table`/`@Column` and `userId` on `Review`) alongside `DatabaseInit.sql` / `DatabaseUpgrade.sql` updates.

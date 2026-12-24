@@ -112,7 +112,7 @@ public abstract class IntegrationTestBase {
                 user.getPassword(),
                 user.getRoles().stream().map(Role::getName).toList(),
                 user.isEnabled(),
-                user.isAccountNonLocked(),
+                !user.isFlagged(),
                 user.getUserDiscountPercentage(),
                 user.getUserDiscountStartDate(),
                 user.getUserDiscountEndDate()

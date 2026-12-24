@@ -7,9 +7,8 @@ import com.ecommerce.platform.modules.checkout.payment.core.PaymentResponse;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentService;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
+import com.ecommerce.platform.modules.checkout.payment.core.WebhookPayloadUtils;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class StripePaymentService implements PaymentService {
@@ -30,14 +29,10 @@ public class StripePaymentService implements PaymentService {
 
     @Override
     public PaymentResponse createPayment(PaymentRequest request) {
-        List<StripeCheckoutLineItem> lineItems = request.lineItems().stream()
-                .map(item -> new StripeCheckoutLineItem(item.name(), item.unitAmount(), item.quantity()))
-                .toList();
-
         StripeCheckoutSession session = checkoutSessionGateway.createHostedCheckoutSession(
                 request.orderId(),
                 request.currency(),
-                lineItems,
+                request.lineItems(),
                 request.idempotencyKey()
         );
 
@@ -56,6 +51,7 @@ public class StripePaymentService implements PaymentService {
     public PaymentVerifyResponse verifyPayment(PaymentVerifyRequest request) {
         StripeWebhookEvent event = stripeWebhookVerifier.verifyAndParse(request.payload(), request.signature());
         String type = event.type();
+        Long merchantOrderId = readMerchantOrderId(event);
 
         if ("checkout.session.completed".equals(type)) {
             return new PaymentVerifyResponse(
@@ -64,8 +60,8 @@ public class StripePaymentService implements PaymentService {
                     type,
                     true,
                     event.dataObject().path("id").asString(null),
-                    blankToNull(event.dataObject().path("payment_intent").asString(null)),
-                    readMerchantOrderId(event),
+                    WebhookPayloadUtils.blankToNull(event.dataObject().path("payment_intent").asString(null)),
+                    merchantOrderId,
                     PaymentStatus.SUCCEEDED,
                     "Stripe checkout session completed"
             );
@@ -79,7 +75,7 @@ public class StripePaymentService implements PaymentService {
                     true,
                     event.dataObject().path("id").asString(null),
                     null,
-                    readMerchantOrderId(event),
+                    merchantOrderId,
                     PaymentStatus.EXPIRED,
                     "Stripe checkout session expired"
             );
@@ -92,8 +88,8 @@ public class StripePaymentService implements PaymentService {
                     type,
                     true,
                     null,
-                    blankToNull(event.dataObject().path("id").asString(null)),
-                    readMerchantOrderId(event),
+                    WebhookPayloadUtils.blankToNull(event.dataObject().path("id").asString(null)),
+                    merchantOrderId,
                     PaymentStatus.FAILED,
                     "Stripe payment failed"
             );
@@ -106,31 +102,17 @@ public class StripePaymentService implements PaymentService {
                 false,
                 null,
                 null,
-                readMerchantOrderId(event),
+                merchantOrderId,
                 PaymentStatus.PENDING,
                 "Unhandled Stripe event type"
         );
     }
 
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank() || "null".equalsIgnoreCase(value)) {
-            return null;
-        }
-        return value;
-    }
-
     private Long readMerchantOrderId(StripeWebhookEvent event) {
-        String rawOrderId = blankToNull(event.dataObject().path("client_reference_id").asString(null));
+        String rawOrderId = WebhookPayloadUtils.blankToNull(event.dataObject().path("client_reference_id").asString(null));
         if (rawOrderId == null) {
-            rawOrderId = blankToNull(event.dataObject().path("metadata").path("orderId").asString(null));
+            rawOrderId = WebhookPayloadUtils.blankToNull(event.dataObject().path("metadata").path("orderId").asString(null));
         }
-        if (rawOrderId == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(rawOrderId);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        return WebhookPayloadUtils.parseLongOrNull(rawOrderId);
     }
 }

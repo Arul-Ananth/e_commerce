@@ -11,19 +11,20 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
-    Optional<PaymentTransaction> findByProviderSessionId(String providerSessionId);
-
-    Optional<PaymentTransaction> findByPaymentIntentId(String paymentIntentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentTransaction p join fetch p.order o where o.id = :orderId")
     Optional<PaymentTransaction> findByOrderIdForUpdate(@Param("orderId") Long orderId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<PaymentTransaction> findByProviderAndProviderSessionId(PaymentProvider provider, String providerSessionId);
+    @Query("select p from PaymentTransaction p join fetch p.order o where p.provider = :provider and p.providerSessionId = :providerSessionId")
+    Optional<PaymentTransaction> findByProviderAndProviderSessionId(@Param("provider") PaymentProvider provider,
+                                                                    @Param("providerSessionId") String providerSessionId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<PaymentTransaction> findByProviderAndPaymentIntentId(PaymentProvider provider, String paymentIntentId);
+    @Query("select p from PaymentTransaction p join fetch p.order o where p.provider = :provider and p.paymentIntentId = :paymentIntentId")
+    Optional<PaymentTransaction> findByProviderAndPaymentIntentId(@Param("provider") PaymentProvider provider,
+                                                                  @Param("paymentIntentId") String paymentIntentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentTransaction p join fetch p.order o where p.provider = :provider and o.id = :orderId")

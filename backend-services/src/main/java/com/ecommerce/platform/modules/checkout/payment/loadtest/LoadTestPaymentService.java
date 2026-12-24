@@ -2,30 +2,32 @@ package com.ecommerce.platform.modules.checkout.payment.loadtest;
 
 import com.ecommerce.platform.modules.checkout.model.PaymentProvider;
 import com.ecommerce.platform.modules.checkout.model.PaymentStatus;
+import com.ecommerce.platform.modules.checkout.payment.core.HmacSignatureVerifier;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentResponse;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentService;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import com.ecommerce.platform.modules.checkout.payment.core.WebhookPayloadUtils;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 @Service
+@ConditionalOnProperty(prefix = "app.loadtest-payment", name = "enabled", havingValue = "true")
 public class LoadTestPaymentService implements PaymentService {
 
     private final LoadTestPaymentProperties properties;
@@ -48,10 +50,11 @@ public class LoadTestPaymentService implements PaymentService {
 
         String sessionId = "lt_session_" + request.orderId() + "_" + UUID.randomUUID();
         String paymentId = "lt_payment_" + request.orderId() + "_" + UUID.randomUUID();
-        String checkoutUrl = properties.checkoutBaseUrl()
-                + "?sessionId=" + urlEncode(sessionId)
-                + "&paymentId=" + urlEncode(paymentId)
-                + "&orderId=" + request.orderId();
+        String checkoutUrl = UriComponentsBuilder.fromUriString(properties.checkoutBaseUrl())
+                .queryParam("sessionId", sessionId)
+                .queryParam("paymentId", paymentId)
+                .queryParam("orderId", request.orderId())
+                .toUriString();
 
         return new PaymentResponse(
                 PaymentProvider.LOADTEST,
@@ -73,19 +76,25 @@ public class LoadTestPaymentService implements PaymentService {
             throw new ResponseStatusException(BAD_REQUEST, "Missing X-Signature header");
         }
 
-        String expectedSignature = hmacSha256Hex(properties.webhookSecret(), request.payload());
-        if (!MessageDigest.isEqual(expectedSignature.getBytes(StandardCharsets.UTF_8),
-                request.signature().getBytes(StandardCharsets.UTF_8))) {
+        String expectedSignature = HmacSignatureVerifier.hmacSha256Hex(
+                properties.webhookSecret(),
+                request.payload(),
+                "Unable to verify load-test webhook signature"
+        );
+        if (!HmacSignatureVerifier.matchesHex(expectedSignature, request.signature())) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid load-test webhook signature");
         }
 
         try {
             JsonNode root = objectMapper.readTree(request.payload());
-            String eventId = textOrDefault(root, "eventId", "lt_evt_" + UUID.randomUUID());
+            String eventId = WebhookPayloadUtils.blankToNull(root.path("eventId").asString(null));
+            if (eventId == null) {
+                throw new ResponseStatusException(BAD_REQUEST, "Missing load-test webhook eventId");
+            }
             String eventType = textOrDefault(root, "eventType", "checkout.session.completed");
-            String sessionId = blankToNull(root.path("providerReferenceId").asString(null));
-            String paymentId = blankToNull(root.path("paymentReferenceId").asString(null));
-            Long merchantOrderId = readLong(root, "orderId");
+            String sessionId = WebhookPayloadUtils.blankToNull(root.path("providerReferenceId").asString(null));
+            String paymentId = WebhookPayloadUtils.blankToNull(root.path("paymentReferenceId").asString(null));
+            Long merchantOrderId = WebhookPayloadUtils.parseLongOrNull(root.path("orderId").asString(null));
             PaymentStatus status = resolveStatus(eventType, root.path("status").asString(null));
 
             return new PaymentVerifyResponse(
@@ -99,9 +108,7 @@ public class LoadTestPaymentService implements PaymentService {
                     status,
                     textOrDefault(root, "message", "Load-test webhook processed")
             );
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
+        } catch (JacksonException | IllegalArgumentException ex) {
             throw new ResponseStatusException(BAD_REQUEST, "Unable to parse load-test webhook payload");
         }
     }
@@ -126,7 +133,7 @@ public class LoadTestPaymentService implements PaymentService {
     }
 
     private PaymentStatus resolveStatus(String eventType, String explicitStatus) {
-        String normalizedStatus = explicitStatus == null ? "" : explicitStatus.trim().toUpperCase();
+        String normalizedStatus = explicitStatus == null ? "" : explicitStatus.trim().toUpperCase(Locale.ROOT);
         if (!normalizedStatus.isBlank()) {
             return PaymentStatus.valueOf(normalizedStatus);
         }
@@ -145,43 +152,5 @@ public class LoadTestPaymentService implements PaymentService {
     private String textOrDefault(JsonNode root, String fieldName, String fallback) {
         String value = root.path(fieldName).asString(null);
         return value == null || value.isBlank() ? fallback : value;
-    }
-
-    private Long readLong(JsonNode root, String fieldName) {
-        String value = blankToNull(root.path(fieldName).asString(null));
-        if (value == null) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
-    }
-
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank() || "null".equalsIgnoreCase(value)) {
-            return null;
-        }
-        return value;
-    }
-
-    private String urlEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    private String hmacSha256Hex(String secret, String payload) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception ex) {
-            throw new ResponseStatusException(BAD_REQUEST, "Unable to verify load-test webhook signature");
-        }
     }
 }

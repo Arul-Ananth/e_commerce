@@ -1,8 +1,11 @@
 package com.ecommerce.platform.modules.auth.security;
 
-import io.jsonwebtoken.*;
-import io.jsonwebtoken.security.Keys;
 import com.ecommerce.platform.modules.users.api.UserIdentity;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -12,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class JwtService {
@@ -22,8 +24,8 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
                       @Value("${app.jwt.expiration-ms}") long expirationMs) {
-        if (secret == null || secret.isBlank() || secret.length() < 32) {
-            throw new IllegalStateException("app.jwt.secret must be set and at least 32 characters long");
+        if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("app.jwt.secret must be set and at least 32 bytes long");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
@@ -34,23 +36,26 @@ public class JwtService {
         Date expiry = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
-                .setSubject(String.valueOf(user.id()))
+                .subject(String.valueOf(user.id()))
                 .claim("email", user.email())
                 .claim("displayName", user.displayName())
                 .claim("roles", user.roles())
-                .claim("userDiscountPercentage", user.userDiscountPercentage())
-                .claim("userDiscountStartDate", user.userDiscountStartDate())
-                .claim("userDiscountEndDate", user.userDiscountEndDate())
+                .claim("userDiscountPercentage",
+                        user.userDiscountPercentage() != null ? user.userDiscountPercentage().toPlainString() : null)
+                .claim("userDiscountStartDate",
+                        user.userDiscountStartDate() != null ? user.userDiscountStartDate().toString() : null)
+                .claim("userDiscountEndDate",
+                        user.userDiscountEndDate() != null ? user.userDiscountEndDate().toString() : null)
                 .claim("enabled", user.enabled())
                 .claim("accountNonLocked", user.accountNonLocked())
-                .setIssuedAt(now)
-                .setExpiration(expiry)
-                .signWith(key, SignatureAlgorithm.HS256)
+                .issuedAt(now)
+                .expiration(expiry)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
     public Jws<Claims> parseToken(String token) throws JwtException {
-        return Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
     }
 
     public AuthenticatedUser toAuthenticatedUser(Claims claims) {
@@ -80,30 +85,18 @@ public class JwtService {
         return switch (value) {
             case null -> BigDecimal.ZERO;
             case BigDecimal bigDecimal -> bigDecimal;
-            case Number number -> BigDecimal.valueOf(number.doubleValue());
+            case Number number -> new BigDecimal(number.toString());
             default -> new BigDecimal(String.valueOf(value));
         };
     }
 
     private LocalDate readLocalDate(Claims claims, String claimName) {
         Object value = claims.get(claimName);
-        switch (value) {
-            case null -> {
-                return null;
-            }
-            case LocalDate localDate -> {
-                return localDate;
-            }
-            case Map<?, ?> dateMap when dateMap.get("year") != null -> {
-                int year = Integer.parseInt(String.valueOf(dateMap.get("year")));
-                int month = Integer.parseInt(String.valueOf(dateMap.get("monthValue")));
-                int day = Integer.parseInt(String.valueOf(dateMap.get("dayOfMonth")));
-                return LocalDate.of(year, month, day);
-            }
-            default -> {
-            }
-        }
-        return LocalDate.parse(String.valueOf(value));
+        return switch (value) {
+            case null -> null;
+            case LocalDate localDate -> localDate;
+            default -> LocalDate.parse(String.valueOf(value));
+        };
     }
 
     private boolean readBoolean(Claims claims, String claimName, boolean defaultValue) {

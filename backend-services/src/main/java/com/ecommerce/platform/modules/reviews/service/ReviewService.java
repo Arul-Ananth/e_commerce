@@ -1,7 +1,7 @@
 package com.ecommerce.platform.modules.reviews.service;
 
-import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.common.dto.PageResponse;
+import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.modules.catalog.api.CatalogApi;
 import com.ecommerce.platform.modules.reviews.dto.request.AddReviewRequest;
 import com.ecommerce.platform.modules.reviews.dto.response.ReviewResponse;
@@ -9,7 +9,6 @@ import com.ecommerce.platform.modules.reviews.model.Review;
 import com.ecommerce.platform.modules.reviews.repository.ReviewRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -29,12 +28,13 @@ public class ReviewService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheNames.PRODUCT_REVIEWS, key = "{#productId, #page, #size}")
     public PageResponse<ReviewResponse> getReviewsByProductId(Long productId, int page, int size) {
-        Page<ReviewResponse> reviews = reviewRepository.findByProductId(
+        return PageResponse.from(
+                reviewRepository.findByProductId(
                         productId,
                         PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"))
-                )
-                .map(this::toResponse);
-        return PageResponse.from(reviews, item -> item);
+                ),
+                this::toResponse
+        );
     }
 
     @Transactional

@@ -1,23 +1,30 @@
 package com.ecommerce.platform.modules.checkout.payment.stripe;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import com.ecommerce.platform.modules.checkout.payment.core.PaymentLineItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
@@ -26,19 +33,32 @@ import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
 
     private static final Logger log = LoggerFactory.getLogger(StripeCheckoutSessionGateway.class);
+    private static final long BASE_RETRY_DELAY_MS = 150L;
 
     private final StripeProperties stripeProperties;
     private final ObjectMapper objectMapper;
+    private final RestClient restClient;
 
-    public StripeCheckoutSessionGateway(StripeProperties stripeProperties, ObjectMapper objectMapper) {
+    public StripeCheckoutSessionGateway(StripeProperties stripeProperties,
+                                        ObjectMapper objectMapper,
+                                        RestClient.Builder restClientBuilder) {
         this.stripeProperties = stripeProperties;
         this.objectMapper = objectMapper;
+
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(stripeProperties.connectTimeoutMs());
+        requestFactory.setReadTimeout(stripeProperties.readTimeoutMs());
+
+        this.restClient = restClientBuilder
+                .baseUrl(stripeProperties.apiBaseUrl())
+                .requestFactory(requestFactory)
+                .build();
     }
 
     @Override
     public StripeCheckoutSession createHostedCheckoutSession(Long orderId,
                                                              String currency,
-                                                             List<StripeCheckoutLineItem> lineItems,
+                                                             List<PaymentLineItem> lineItems,
                                                              String idempotencyKey) {
         if (stripeProperties.secretKey() == null || stripeProperties.secretKey().isBlank()) {
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "Stripe is not configured");
@@ -53,24 +73,14 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
         form.add("payment_intent_data[metadata][orderId]", String.valueOf(orderId));
 
         for (int i = 0; i < lineItems.size(); i++) {
-            StripeCheckoutLineItem item = lineItems.get(i);
-            form.add("line_items[" + i + "][price_data][currency]", currency.toLowerCase());
+            PaymentLineItem item = lineItems.get(i);
+            form.add("line_items[" + i + "][price_data][currency]", currency.toLowerCase(Locale.ROOT));
             form.add("line_items[" + i + "][price_data][product_data][name]", item.name());
             form.add("line_items[" + i + "][price_data][unit_amount]", toStripeAmount(item.unitAmount()));
             form.add("line_items[" + i + "][quantity]", String.valueOf(item.quantity()));
         }
 
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(stripeProperties.connectTimeoutMs());
-        requestFactory.setReadTimeout(stripeProperties.readTimeoutMs());
-
-        RestClient restClient = RestClient.builder()
-                .baseUrl(stripeProperties.apiBaseUrl())
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + stripeProperties.secretKey())
-                .requestFactory(requestFactory)
-                .build();
-
-        String responseBody = executeWithRetry(restClient, form, idempotencyKey, orderId);
+        String responseBody = executeWithRetry(form, idempotencyKey, orderId);
 
         try {
             JsonNode root = objectMapper.readTree(responseBody);
@@ -86,16 +96,13 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
             }
 
             return new StripeCheckoutSession(sessionId, checkoutUrl, paymentIntentId, expiresAt);
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
+        } catch (JacksonException ex) {
             log.error("Unable to parse Stripe checkout response: {}", responseBody, ex);
             throw new ResponseStatusException(BAD_GATEWAY, "Failed to parse Stripe checkout response");
         }
     }
 
-    private String executeWithRetry(RestClient restClient,
-                                    MultiValueMap<String, String> form,
+    private String executeWithRetry(MultiValueMap<String, String> form,
                                     String idempotencyKey,
                                     Long orderId) {
         int maxAttempts = Math.max(1, stripeProperties.maxAttempts());
@@ -103,13 +110,16 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
             try {
                 return Objects.requireNonNull(restClient.post()
                         .uri("/checkout/sessions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + stripeProperties.secretKey())
                         .header("Idempotency-Key", idempotencyKey)
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .body(form)
                         .retrieve()
                         .body(String.class), "Stripe response body must not be null");
             } catch (RestClientResponseException ex) {
-                boolean retryable = ex.getStatusCode().is5xxServerError() && attempt < maxAttempts;
+                boolean retryableStatus = ex.getStatusCode().is5xxServerError()
+                        || ex.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value();
+                boolean retryable = retryableStatus && attempt < maxAttempts;
                 log.error(
                         "Stripe Checkout Session creation failed for orderId={} attempt={}/{} status={} body={}",
                         orderId,
@@ -122,28 +132,31 @@ public class StripeCheckoutSessionGateway implements StripeCheckoutGateway {
                 if (!retryable) {
                     throw new ResponseStatusException(BAD_GATEWAY, "Failed to create Stripe checkout session");
                 }
-                sleepBeforeRetry();
-            } catch (Exception ex) {
-                log.error("Stripe Checkout Session creation failed unexpectedly for orderId={} attempt={}/{}",
+                sleepBeforeRetry(attempt);
+            } catch (ResourceAccessException ex) {
+                log.error("Stripe Checkout Session I/O error for orderId={} attempt={}/{}",
                         orderId, attempt, maxAttempts, ex);
                 if (attempt >= maxAttempts) {
                     throw new ResponseStatusException(BAD_GATEWAY, "Failed to create Stripe checkout session");
                 }
-                sleepBeforeRetry();
+                sleepBeforeRetry(attempt);
             }
         }
         throw new ResponseStatusException(BAD_GATEWAY, "Failed to create Stripe checkout session");
     }
 
-    private void sleepBeforeRetry() {
+    private void sleepBeforeRetry(int attempt) {
+        long backoffMs = BASE_RETRY_DELAY_MS * (1L << Math.min(attempt - 1, 5));
+        long jitterMs = ThreadLocalRandom.current().nextLong(0, BASE_RETRY_DELAY_MS / 2);
         try {
-            Thread.sleep(150L);
-        } catch (InterruptedException ignored) {
+            Thread.sleep(backoffMs + jitterMs);
+        } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            throw new ResponseStatusException(BAD_GATEWAY, "Interrupted while retrying Stripe checkout session");
         }
     }
 
     private String toStripeAmount(BigDecimal amount) {
-        return amount.multiply(BigDecimal.valueOf(100)).setScale(0, java.math.RoundingMode.HALF_UP).toPlainString();
+        return amount.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).toPlainString();
     }
 }

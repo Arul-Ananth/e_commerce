@@ -8,17 +8,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Collection;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    @Query("select p from Product p")
-    Page<Product> findPage(Pageable pageable);
-
-    @Query("select p from Product p where p.category = :category")
-    Page<Product> findPageByCategory(@Param("category") String category, Pageable pageable);
+    Page<Product> findByCategory(String category, Pageable pageable);
 
     @EntityGraph(attributePaths = {"images"})
     @Query("select p from Product p where p.id = :id")
@@ -39,8 +35,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             where p.id in :productIds
             """)
     List<ProductImageRow> findImageRowsByProductIds(@Param("productIds") List<Long> productIds);
-
-    List<Product> findByCategory(String category);
 
     @Query("select distinct p.category from Product p where p.category is not null order by p.category")
     List<String> findDistinctCategories();

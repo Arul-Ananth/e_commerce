@@ -1,8 +1,5 @@
 package com.ecommerce.platform.modules.users.controller;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import com.ecommerce.platform.common.dto.PageResponse;
 import com.ecommerce.platform.modules.auth.security.AuthenticatedUser;
 import com.ecommerce.platform.modules.users.api.UserAccountApi;
@@ -12,6 +9,9 @@ import com.ecommerce.platform.modules.users.dto.request.CreateManagerRequest;
 import com.ecommerce.platform.modules.users.dto.request.ToggleEmployeeRoleRequest;
 import com.ecommerce.platform.modules.users.dto.request.UpdateUserDiscountRequest;
 import com.ecommerce.platform.modules.users.service.UserService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,7 +37,7 @@ public class UserController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        return PageResponse.from(userService.getUsers(page, size), item -> item);
+        return PageResponse.from(userService.getUsers(page, size));
     }
 
     @PatchMapping("/{id}/flag")

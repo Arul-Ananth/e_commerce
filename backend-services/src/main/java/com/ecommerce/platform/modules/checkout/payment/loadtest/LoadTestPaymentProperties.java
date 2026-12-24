@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record LoadTestPaymentProperties(
         @DefaultValue("50") long delayMs,
         @DefaultValue("0") double failureRate,
-        @DefaultValue("loadtest-secret") String webhookSecret,
+        @DefaultValue("") String webhookSecret,
         @DefaultValue("http://localhost:5173/checkout/loadtest") String checkoutBaseUrl
 ) {
 }

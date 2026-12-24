@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -31,50 +31,54 @@ public class UserAccountApi {
 
     @Transactional
     public UserIdentity registerUser(UserRegistrationRequest request) {
-        validateRegistration(request);
-        if (userRepository.existsByEmail(request.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
-        }
-
-        User user = new User();
-        user.setEmail(request.email());
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user.setDisplayName(resolveDisplayName(request, request.email().split("@")[0]));
-        user.setRoles(Set.of(getRole("ROLE_USER")));
-
-        return toIdentity(userRepository.save(user));
+        String normalizedEmail = normalizeEmail(request.email());
+        User saved = createUserWithRole(request, normalizedEmail, normalizedEmail.split("@")[0], "ROLE_USER");
+        return toIdentity(saved);
     }
 
     @Transactional(readOnly = true)
     public UserIdentity loadByEmailForLogin(String email) {
-        return userRepository.findByEmailWithRoles(email)
+        String normalizedEmail = normalizeEmail(email);
+        return userRepository.findByEmailWithRoles(normalizedEmail)
                 .map(this::toIdentity)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
     }
 
     @Transactional
     public UserAdminDto createManager(UserRegistrationRequest request) {
-        validateRegistration(request);
-        if (userRepository.existsByEmail(request.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
-        }
-
-        User user = new User();
-        user.setEmail(request.email());
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user.setDisplayName(resolveDisplayName(request, "Manager"));
-        user.setRoles(Set.of(getRole("ROLE_MANAGER")));
-
-        return toAdminDto(userRepository.save(user));
+        String normalizedEmail = normalizeEmail(request.email());
+        User saved = createUserWithRole(request, normalizedEmail, "Manager", "ROLE_MANAGER");
+        return UserAdminDto.from(saved);
     }
 
     public boolean passwordMatches(String rawPassword, UserIdentity identity) {
         return passwordEncoder.matches(rawPassword, identity.passwordHash());
     }
 
-    private void validateRegistration(UserRegistrationRequest request) {
-        if (request.email() == null || request.email().isBlank() ||
-                request.password() == null || request.password().isBlank()) {
+    private User createUserWithRole(UserRegistrationRequest request,
+                                    String normalizedEmail,
+                                    String fallbackDisplayName,
+                                    String roleName) {
+        validateRegistration(normalizedEmail, request.password());
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
+        }
+
+        User user = new User();
+        user.setEmail(normalizedEmail);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setDisplayName(resolveDisplayName(request, fallbackDisplayName));
+        user.setRoles(Set.of(getRole(roleName)));
+
+        return userRepository.save(user);
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void validateRegistration(String email, String password) {
+        if (email.isBlank() || password == null || password.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email and password are required");
         }
     }
@@ -99,21 +103,7 @@ public class UserAccountApi {
                 user.getPassword(),
                 user.getRoles().stream().map(Role::getName).toList(),
                 user.isEnabled(),
-                user.isAccountNonLocked(),
-                user.getUserDiscountPercentage(),
-                user.getUserDiscountStartDate(),
-                user.getUserDiscountEndDate()
-        );
-    }
-
-    private UserAdminDto toAdminDto(User user) {
-        List<String> roles = user.getRoles().stream().map(Role::getName).toList();
-        return new UserAdminDto(
-                user.getId(),
-                user.getEmail(),
-                user.getDisplayName(),
-                roles,
-                user.isFlagged(),
+                !user.isFlagged(),
                 user.getUserDiscountPercentage(),
                 user.getUserDiscountStartDate(),
                 user.getUserDiscountEndDate()

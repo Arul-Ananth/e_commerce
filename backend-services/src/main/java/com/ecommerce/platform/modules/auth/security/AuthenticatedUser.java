@@ -9,36 +9,20 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
-public class AuthenticatedUser implements UserDetails {
+public record AuthenticatedUser(
+        Long id,
+        String email,
+        String displayName,
+        List<String> roles,
+        BigDecimal userDiscountPercentage,
+        LocalDate userDiscountStartDate,
+        LocalDate userDiscountEndDate,
+        boolean enabled,
+        boolean accountNonLocked
+) implements UserDetails {
 
-    private final Long id;
-    private final String email;
-    private final String displayName;
-    private final List<String> roles;
-    private final BigDecimal userDiscountPercentage;
-    private final LocalDate userDiscountStartDate;
-    private final LocalDate userDiscountEndDate;
-    private final boolean enabled;
-    private final boolean accountNonLocked;
-
-    public AuthenticatedUser(Long id,
-                             String email,
-                             String displayName,
-                             List<String> roles,
-                             BigDecimal userDiscountPercentage,
-                             LocalDate userDiscountStartDate,
-                             LocalDate userDiscountEndDate,
-                             boolean enabled,
-                             boolean accountNonLocked) {
-        this.id = id;
-        this.email = email;
-        this.displayName = displayName;
-        this.roles = List.copyOf(roles);
-        this.userDiscountPercentage = userDiscountPercentage;
-        this.userDiscountStartDate = userDiscountStartDate;
-        this.userDiscountEndDate = userDiscountEndDate;
-        this.enabled = enabled;
-        this.accountNonLocked = accountNonLocked;
+    public AuthenticatedUser {
+        roles = roles == null ? List.of() : List.copyOf(roles);
     }
 
     public Long getId() {

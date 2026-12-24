@@ -1,5 +1,6 @@
 package com.ecommerce.platform.modules.checkout.service;
 
+import com.ecommerce.platform.modules.auth.security.AuthenticatedUser;
 import com.ecommerce.platform.modules.cart.dto.CartResponse;
 import com.ecommerce.platform.modules.cart.service.CartService;
 import com.ecommerce.platform.modules.checkout.dto.CheckoutResponse;
@@ -15,16 +16,17 @@ import com.ecommerce.platform.modules.checkout.payment.core.PaymentService;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentServiceResolver;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
-import com.ecommerce.platform.modules.auth.security.AuthenticatedUser;
 import com.ecommerce.platform.modules.checkout.repository.CheckoutOrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -73,23 +75,30 @@ public class CheckoutService {
                 prepared.idempotencyKey()
         );
 
+        PaymentResponse response;
         try {
-            PaymentResponse response = paymentService.createPayment(paymentRequest);
-            checkoutTransactionService.finalizePaymentCreation(prepared.orderId(), response);
-
-            return new CheckoutResponse(
-                    prepared.orderId(),
-                    OrderStatus.PENDING_PAYMENT.name(),
-                    response.checkoutUrl(),
-                    response.expiresAt() != null ? response.expiresAt().toString() : null
-            );
+            response = paymentService.createPayment(paymentRequest);
         } catch (RuntimeException ex) {
             String reason = ex instanceof ResponseStatusException responseStatusException
                     ? responseStatusException.getReason()
                     : ex.getMessage();
-            checkoutTransactionService.markPaymentCreationFailed(prepared.orderId(), reason);
+            try {
+                checkoutTransactionService.markPaymentCreationFailed(prepared.orderId(), reason);
+            } catch (RuntimeException markEx) {
+                log.error("Failed to mark payment creation failed for orderId={}", prepared.orderId(), markEx);
+                ex.addSuppressed(markEx);
+            }
             throw ex;
         }
+
+        checkoutTransactionService.finalizePaymentCreation(prepared.orderId(), response);
+
+        return new CheckoutResponse(
+                prepared.orderId(),
+                OrderStatus.PENDING_PAYMENT.name(),
+                response.checkoutUrl(),
+                response.expiresAt() != null ? response.expiresAt().toString() : null
+        );
     }
 
     @Transactional(readOnly = true)
@@ -125,7 +134,11 @@ public class CheckoutService {
         }
 
         String eventId = paymentService.getProvider().name() + ":" + event.eventId();
-        checkoutTransactionService.applyWebhook(paymentService.getProvider(), eventId, event);
+        try {
+            checkoutTransactionService.applyWebhook(paymentService.getProvider(), eventId, event);
+        } catch (DataIntegrityViolationException ex) {
+            log.info("Ignoring duplicate webhook race eventId={}", eventId);
+        }
     }
 
     private String statusMessage(OrderStatus orderStatus, PaymentStatus paymentStatus) {
@@ -145,6 +158,6 @@ public class CheckoutService {
         if (defaultCurrency == null || defaultCurrency.isBlank()) {
             return "usd";
         }
-        return defaultCurrency.trim().toLowerCase();
+        return defaultCurrency.trim().toLowerCase(Locale.ROOT);
     }
 }

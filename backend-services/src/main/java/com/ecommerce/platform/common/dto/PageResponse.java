@@ -13,6 +13,17 @@ public record PageResponse<T>(
         int totalPages,
         boolean hasNext
 ) {
+    public static <T> PageResponse<T> from(Page<T> page) {
+        return new PageResponse<>(
+                page.getContent(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.hasNext()
+        );
+    }
+
     public static <T, R> PageResponse<R> from(Page<T> page, Function<T, R> mapper) {
         return new PageResponse<>(
                 page.getContent().stream().map(mapper).toList(),

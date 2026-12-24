@@ -21,7 +21,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdWithRoles(@Param("id") Long id);
 
-    @EntityGraph(attributePaths = {"roles"})
     @Query("select u from User u")
     Page<User> findAllWithRoles(Pageable pageable);
 }

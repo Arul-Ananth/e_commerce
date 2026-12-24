@@ -10,7 +10,5 @@ public final class CacheNames {
     public static final String CATEGORIES = "categories";
     public static final String PRODUCT_IMAGES = "productImages";
     public static final String PRODUCT_REVIEWS = "productReviews";
-    public static final String PRODUCT_DISCOUNTS = "productDiscounts";
     public static final String USER_CART = "userCart";
-    public static final String USER_ROLES = "userRoles";
 }

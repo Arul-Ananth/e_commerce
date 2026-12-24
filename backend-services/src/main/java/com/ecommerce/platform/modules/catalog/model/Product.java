@@ -1,6 +1,5 @@
 package com.ecommerce.platform.modules.catalog.model;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -33,7 +32,6 @@ public class Product {
     private List<String> images = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
-    @JsonManagedReference
     private List<Discount> discounts = new ArrayList<>();
 
     public void addDiscount(Discount discount) {
@@ -86,7 +84,10 @@ public class Product {
     }
 
     public void setImages(List<String> images) {
-        this.images = images;
+        this.images.clear();
+        if (images != null) {
+            this.images.addAll(images);
+        }
     }
 
     public List<Discount> getDiscounts() {
@@ -94,9 +95,11 @@ public class Product {
     }
 
     public void setDiscounts(List<Discount> discounts) {
-        this.discounts = discounts;
-        for (Discount d : discounts) {
-            d.setProduct(this);
+        this.discounts.clear();
+        if (discounts != null) {
+            for (Discount discount : discounts) {
+                addDiscount(discount);
+            }
         }
     }
 }

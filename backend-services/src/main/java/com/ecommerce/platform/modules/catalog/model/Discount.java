@@ -1,6 +1,5 @@
 package com.ecommerce.platform.modules.catalog.model;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -27,8 +26,14 @@ public class Discount {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id")
-    @JsonBackReference
     private Product product;
+
+    public boolean isActiveOn(LocalDate date) {
+        if (startDate != null && startDate.isAfter(date)) {
+            return false;
+        }
+        return endDate == null || !endDate.isBefore(date);
+    }
 
     public Long getId() {
         return id;

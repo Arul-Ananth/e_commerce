@@ -1,17 +1,15 @@
 package com.ecommerce.platform.modules.checkout.payment.stripe;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import com.ecommerce.platform.modules.checkout.payment.core.HmacSignatureVerifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
@@ -37,16 +35,14 @@ public class StripeWebhookVerifier {
             throw new ResponseStatusException(BAD_REQUEST, "Missing Stripe-Signature header");
         }
 
-        Map<String, String> parts = parseSignatureHeader(signatureHeader);
-        String timestamp = parts.get("t");
-        String signature = parts.get("v1");
-        if (timestamp == null || signature == null) {
+        ParsedSignature parsed = parseSignatureHeader(signatureHeader);
+        if (parsed.timestamp() == null || parsed.v1Signatures().isEmpty()) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid Stripe-Signature header");
         }
 
         long ts;
         try {
-            ts = Long.parseLong(timestamp);
+            ts = Long.parseLong(parsed.timestamp());
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid Stripe signature timestamp");
         }
@@ -56,9 +52,13 @@ public class StripeWebhookVerifier {
             throw new ResponseStatusException(BAD_REQUEST, "Stripe signature timestamp outside tolerance");
         }
 
-        String signedPayload = timestamp + "." + payload;
-        String expectedSignature = hmacSha256Hex(stripeProperties.webhookSecret(), signedPayload);
-        if (!MessageDigest.isEqual(expectedSignature.getBytes(StandardCharsets.UTF_8), signature.getBytes(StandardCharsets.UTF_8))) {
+        String signedPayload = parsed.timestamp() + "." + payload;
+        String expectedSignature = HmacSignatureVerifier.hmacSha256Hex(
+                stripeProperties.webhookSecret(),
+                signedPayload,
+                "Unable to verify Stripe webhook signature"
+        );
+        if (!HmacSignatureVerifier.matchesAnyHex(expectedSignature, parsed.v1Signatures())) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid Stripe webhook signature");
         }
 
@@ -71,37 +71,28 @@ public class StripeWebhookVerifier {
                 throw new ResponseStatusException(BAD_REQUEST, "Malformed Stripe webhook payload");
             }
             return new StripeWebhookEvent(eventId, type, dataObject);
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
+        } catch (JacksonException ex) {
             throw new ResponseStatusException(BAD_REQUEST, "Unable to parse Stripe webhook payload");
         }
     }
 
-    private Map<String, String> parseSignatureHeader(String signatureHeader) {
-        Map<String, String> parts = new HashMap<>();
-        String[] tokens = signatureHeader.split(",");
-        for (String token : tokens) {
+    private ParsedSignature parseSignatureHeader(String signatureHeader) {
+        String timestamp = null;
+        List<String> v1Signatures = new ArrayList<>();
+        for (String token : signatureHeader.split(",")) {
             String[] kv = token.trim().split("=", 2);
-            if (kv.length == 2) {
-                parts.put(kv[0], kv[1]);
+            if (kv.length != 2) {
+                continue;
+            }
+            if ("t".equals(kv[0])) {
+                timestamp = kv[1];
+            } else if ("v1".equals(kv[0]) && !kv[1].isBlank()) {
+                v1Signatures.add(kv[1]);
             }
         }
-        return parts;
+        return new ParsedSignature(timestamp, v1Signatures);
     }
 
-    private String hmacSha256Hex(String secret, String payload) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception ex) {
-            throw new ResponseStatusException(BAD_REQUEST, "Unable to verify Stripe webhook signature");
-        }
+    private record ParsedSignature(String timestamp, List<String> v1Signatures) {
     }
 }

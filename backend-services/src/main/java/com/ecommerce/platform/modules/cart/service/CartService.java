@@ -4,7 +4,6 @@ import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.modules.auth.security.AuthenticatedUser;
 import com.ecommerce.platform.modules.cart.dto.CartItemDiscountDto;
 import com.ecommerce.platform.modules.cart.dto.CartItemDto;
-import com.ecommerce.platform.modules.cart.dto.CartItemView;
 import com.ecommerce.platform.modules.cart.dto.CartResponse;
 import com.ecommerce.platform.modules.cart.model.Cart;
 import com.ecommerce.platform.modules.cart.model.CartItem;
@@ -28,10 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 @Service
 public class CartService {
@@ -79,17 +78,14 @@ public class CartService {
     @Transactional
     @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#user.id")
     public CartResponse clear(AuthenticatedUser user) {
-        clearByUserId(user.getId());
+        clearCartItems(user.getId());
         return new CartResponse(List.of());
     }
 
     @Transactional
     @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#userId")
     public void clearByUserId(Long userId) {
-        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElse(null);
-        if (cart != null) {
-            cartItemRepository.deleteByCartId(cart.getId());
-        }
+        clearCartItems(userId);
     }
 
     @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#user.id")
@@ -97,8 +93,14 @@ public class CartService {
         return withMutationRetry(() -> updateItemDiscountInTransaction(user, productId, discountId));
     }
 
-    @Transactional
-    protected CartResponse addOrIncrementInTransaction(AuthenticatedUser user, Long productId, int quantity, Long discountId) {
+    private void clearCartItems(Long userId) {
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElse(null);
+        if (cart != null) {
+            cartItemRepository.deleteByCartId(cart.getId());
+        }
+    }
+
+    private CartResponse addOrIncrementInTransaction(AuthenticatedUser user, Long productId, int quantity, Long discountId) {
         if (quantity <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be > 0");
         }
@@ -124,8 +126,7 @@ public class CartService {
         return buildCartResponse(user);
     }
 
-    @Transactional
-    protected CartResponse setQuantityInTransaction(AuthenticatedUser user, Long productId, int quantity) {
+    private CartResponse setQuantityInTransaction(AuthenticatedUser user, Long productId, int quantity) {
         Cart cart = getOrCreateCartForMutation(user.getId());
         CartItem item = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not in cart"));
@@ -140,15 +141,13 @@ public class CartService {
         return buildCartResponse(user);
     }
 
-    @Transactional
-    protected CartResponse removeItemInTransaction(AuthenticatedUser user, Long productId) {
+    private CartResponse removeItemInTransaction(AuthenticatedUser user, Long productId) {
         Cart cart = getOrCreateCartForMutation(user.getId());
         cartItemRepository.deleteByCartIdAndProductId(cart.getId(), productId);
         return buildCartResponse(user);
     }
 
-    @Transactional
-    protected CartResponse updateItemDiscountInTransaction(AuthenticatedUser user, Long productId, Long discountId) {
+    private CartResponse updateItemDiscountInTransaction(AuthenticatedUser user, Long productId, Long discountId) {
         Cart cart = getOrCreateCartForMutation(user.getId());
         catalogApi.requireProductExists(productId);
         CartItem item = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
@@ -164,68 +163,63 @@ public class CartService {
     }
 
     private Cart createCart(Long userId) {
-        try {
-            Cart cart = new Cart();
-            cart.setUserId(userId);
-            return cartRepository.saveAndFlush(cart);
-        } catch (DataIntegrityViolationException ex) {
-            return cartRepository.findByUserIdForUpdate(userId).orElseThrow(() -> ex);
-        }
+        Cart cart = new Cart();
+        cart.setUserId(userId);
+        return cartRepository.saveAndFlush(cart);
     }
 
     private CartResponse buildCartResponse(AuthenticatedUser user) {
         List<CartItem> cartItems = cartItemRepository.findByUserIdOrderById(user.getId());
+        if (cartItems.isEmpty()) {
+            return new CartResponse(List.of());
+        }
+
         List<Long> productIds = cartItems.stream().map(CartItem::getProductId).distinct().toList();
         Map<Long, CatalogCartProduct> products = catalogApi.getProductsForCart(productIds);
+        List<CartItem> validItems = cartItems.stream()
+                .filter(item -> products.containsKey(item.getProductId()))
+                .toList();
+
+        if (validItems.isEmpty()) {
+            return new CartResponse(List.of());
+        }
+
         Map<Long, CatalogDiscount> discounts = catalogApi.getDiscountsById(
-                cartItems.stream()
+                validItems.stream()
                         .map(CartItem::getSelectedDiscountId)
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList()
         );
+        Map<Long, String> primaryImages = catalogApi.getPrimaryImagesByProductIds(
+                validItems.stream().map(CartItem::getProductId).distinct().toList()
+        );
 
-        List<CartItemView> items = cartItems.stream()
-                .map(item -> toCartItemView(item, products.get(item.getProductId()), discounts.get(item.getSelectedDiscountId())))
-                .filter(Objects::nonNull)
-                .toList();
-
-        if (items.isEmpty()) {
-            return new CartResponse(List.of());
-        }
-
-        Map<Long, String> primaryImages = new LinkedHashMap<>(catalogApi.getPrimaryImagesByProductIds(
-                items.stream().map(CartItemView::productId).distinct().toList()
-        ));
-
-        List<CartItemDto> itemDtos = items.stream()
-                .map(item -> toCartItemDto(item, primaryImages.get(item.productId()), user))
+        LocalDate today = LocalDate.now();
+        List<CartItemDto> itemDtos = validItems.stream()
+                .map(item -> {
+                    CatalogCartProduct product = products.get(item.getProductId());
+                    CatalogDiscount selected = item.getSelectedDiscountId() != null
+                            ? discounts.get(item.getSelectedDiscountId())
+                            : null;
+                    return toCartItemDto(item, product, selected, primaryImages.get(product.id()), user, today);
+                })
                 .toList();
         return new CartResponse(itemDtos);
     }
 
-    private CartItemView toCartItemView(CartItem item, CatalogCartProduct product, CatalogDiscount discount) {
-        if (product == null) {
-            return null;
-        }
-        return new CartItemView(
-                product.id(),
-                product.name(),
-                product.price(),
-                item.getQuantity(),
-                discount != null ? discount.id() : null,
-                discount != null ? discount.description() : null,
-                discount != null ? discount.percentage() : null,
-                discount != null ? discount.startDate() : null,
-                discount != null ? discount.endDate() : null
-        );
-    }
-
-    private CartItemDto toCartItemDto(CartItemView item, String primaryImageUrl, AuthenticatedUser user) {
-        CatalogDiscount activeSelected = getActiveSelectedDiscount(item);
+    private CartItemDto toCartItemDto(CartItem item,
+                                      CatalogCartProduct product,
+                                      CatalogDiscount selectedDiscount,
+                                      String primaryImageUrl,
+                                      AuthenticatedUser user,
+                                      LocalDate today) {
+        CatalogDiscount activeSelected = (selectedDiscount != null && selectedDiscount.isActiveOn(today))
+                ? selectedDiscount
+                : null;
         BigDecimal productDiscountPercentage = activeSelected != null ? activeSelected.percentage() : BigDecimal.ZERO;
-        BigDecimal userDiscountPercentage = getActiveUserDiscountPercentage(user);
-        BigDecimal employeeDiscountPercentage = isEmployee(user)
+        BigDecimal userDiscountPercentage = getActiveUserDiscountPercentage(user, today);
+        BigDecimal employeeDiscountPercentage = user.hasRole("ROLE_EMPLOYEE")
                 ? EMPLOYEE_DISCOUNT_PERCENTAGE
                 : BigDecimal.ZERO;
         BigDecimal totalDiscountPercentage = calculateTotalDiscountPercentage(
@@ -234,16 +228,16 @@ public class CartService {
                 employeeDiscountPercentage
         );
 
-        BigDecimal basePrice = item.productPrice();
+        BigDecimal basePrice = product.price();
         BigDecimal finalPrice = calculateFinalPrice(basePrice, totalDiscountPercentage);
 
         return new CartItemDto(
-                item.productId(),
-                item.productName(),
+                product.id(),
+                product.name(),
                 basePrice,
                 finalPrice,
                 primaryImageUrl,
-                item.quantity(),
+                item.getQuantity(),
                 mapDiscount(activeSelected),
                 userDiscountPercentage,
                 employeeDiscountPercentage,
@@ -274,42 +268,12 @@ public class CartService {
         return catalogApi.getActiveDiscount(productId, discountId).id();
     }
 
-    private CatalogDiscount getActiveSelectedDiscount(CartItemView selected) {
-        if (selected.selectedDiscountId() == null) {
-            return null;
-        }
-        CatalogDiscount discount = new CatalogDiscount(
-                selected.selectedDiscountId(),
-                selected.selectedDiscountDescription(),
-                selected.selectedDiscountPercentage(),
-                selected.selectedDiscountStartDate(),
-                selected.selectedDiscountEndDate()
-        );
-        return isDiscountActive(discount) ? discount : null;
-    }
-
-    private boolean isDiscountActive(CatalogDiscount discount) {
-        LocalDate today = LocalDate.now();
-        if (discount.startDate() != null && discount.startDate().isAfter(today)) {
-            return false;
-        }
-        if (discount.endDate() != null && discount.endDate().isBefore(today)) {
-            return false;
-        }
-        return true;
-    }
-
-    private boolean isEmployee(AuthenticatedUser user) {
-        return user.hasRole("ROLE_EMPLOYEE");
-    }
-
-    private BigDecimal getActiveUserDiscountPercentage(AuthenticatedUser user) {
+    private BigDecimal getActiveUserDiscountPercentage(AuthenticatedUser user, LocalDate today) {
         BigDecimal percentage = user.getUserDiscountPercentage();
         if (percentage == null || percentage.signum() <= 0) {
             return BigDecimal.ZERO;
         }
 
-        LocalDate today = LocalDate.now();
         LocalDate start = user.getUserDiscountStartDate();
         LocalDate end = user.getUserDiscountEndDate();
 
@@ -335,20 +299,15 @@ public class CartService {
         );
     }
 
-    private CartResponse withMutationRetry(CartMutation mutation) {
+    private CartResponse withMutationRetry(Supplier<CartResponse> mutation) {
         RuntimeException lastFailure = null;
         for (int attempt = 1; attempt <= MAX_MUTATION_ATTEMPTS; attempt++) {
             try {
-                return transactionTemplate.execute(status -> mutation.execute());
+                return transactionTemplate.execute(status -> mutation.get());
             } catch (ObjectOptimisticLockingFailureException | OptimisticLockException | DataIntegrityViolationException ex) {
                 lastFailure = ex;
             }
         }
         throw new ResponseStatusException(HttpStatus.CONFLICT, "Cart was modified concurrently. Please retry.", lastFailure);
-    }
-
-    @FunctionalInterface
-    private interface CartMutation {
-        CartResponse execute();
     }
 }

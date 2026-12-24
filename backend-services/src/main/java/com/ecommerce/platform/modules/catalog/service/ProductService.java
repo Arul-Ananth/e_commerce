@@ -1,7 +1,7 @@
 package com.ecommerce.platform.modules.catalog.service;
 
-import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.common.dto.PageResponse;
+import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.modules.catalog.dto.request.ProductUpsertRequest;
 import com.ecommerce.platform.modules.catalog.dto.response.DiscountResponse;
 import com.ecommerce.platform.modules.catalog.dto.response.ProductListItemResponse;
@@ -44,27 +44,15 @@ public class ProductService {
     public PageResponse<ProductListItemResponse> getProducts(String category, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         Page<Product> products = (category == null || category.isBlank())
-                ? productRepository.findPage(pageable)
-                : productRepository.findPageByCategory(category, pageable);
+                ? productRepository.findAll(pageable)
+                : productRepository.findByCategory(category, pageable);
 
         if (products.isEmpty()) {
             return new PageResponse<>(List.of(), page, size, 0, 0, false);
         }
 
-        var productPage = products.getContent();
-        Map<Long, List<String>> imagesByProductId = loadImagesByProductId(productPage);
-        List<ProductListItemResponse> items = productPage.stream()
-                .map(product -> toListItemResponse(product, imagesByProductId))
-                .toList();
-
-        return new PageResponse<>(
-                items,
-                products.getNumber(),
-                products.getSize(),
-                products.getTotalElements(),
-                products.getTotalPages(),
-                products.hasNext()
-        );
+        Map<Long, List<String>> imagesByProductId = loadImagesByProductId(products.getContent());
+        return PageResponse.from(products, product -> toListItemResponse(product, imagesByProductId));
     }
 
     @Transactional(readOnly = true)
@@ -76,12 +64,6 @@ public class ProductService {
     @Transactional(readOnly = true)
     public Product getProductEntityById(Long id) {
         return productRepository.findDetailedById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
-    }
-
-    @Transactional(readOnly = true)
-    public Product getProductForCartMutationById(Long id) {
-        return productRepository.findForCartMutationById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
     }
 
@@ -108,7 +90,6 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheNames.PRODUCT_LISTS, allEntries = true),
             @CacheEvict(cacheNames = CacheNames.CATEGORIES, allEntries = true),
             @CacheEvict(cacheNames = CacheNames.PRODUCT_IMAGES, allEntries = true),
-            @CacheEvict(cacheNames = CacheNames.PRODUCT_DISCOUNTS, key = "#id"),
             @CacheEvict(cacheNames = CacheNames.USER_CART, allEntries = true)
     })
     public ProductResponse updateProduct(Long id, ProductUpsertRequest request) {
@@ -124,7 +105,6 @@ public class ProductService {
             @CacheEvict(cacheNames = CacheNames.CATEGORIES, allEntries = true),
             @CacheEvict(cacheNames = CacheNames.PRODUCT_IMAGES, allEntries = true),
             @CacheEvict(cacheNames = CacheNames.PRODUCT_REVIEWS, allEntries = true),
-            @CacheEvict(cacheNames = CacheNames.PRODUCT_DISCOUNTS, key = "#id"),
             @CacheEvict(cacheNames = CacheNames.USER_CART, allEntries = true)
     })
     public void deleteProduct(Long id) {
@@ -160,7 +140,7 @@ public class ProductService {
                 product.getDescription(),
                 product.getCategory(),
                 product.getPrice(),
-                product.getImages(),
+                List.copyOf(product.getImages()),
                 product.getDiscounts().stream()
                         .map(discount -> new DiscountResponse(
                                 discount.getId(),
@@ -168,8 +148,8 @@ public class ProductService {
                                 discount.getPercentage(),
                                 discount.getStartDate(),
                                 discount.getEndDate()
-                ))
-                .toList()
+                        ))
+                        .toList()
         );
     }
 
@@ -207,12 +187,7 @@ public class ProductService {
         }
 
         for (ProductImageRow row : productRepository.findImageRowsByProductIds(productIds)) {
-            if (primaryImages.get(row.productId()) == null) {
-                primaryImages.put(
-                        row.productId(),
-                        row.imageUrl()
-                );
-            }
+            primaryImages.computeIfAbsent(row.productId(), ignored -> row.imageUrl());
         }
 
         return primaryImages;

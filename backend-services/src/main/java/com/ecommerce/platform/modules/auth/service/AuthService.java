@@ -31,11 +31,11 @@ public class AuthService {
     public AuthResponse login(String email, String password) {
         UserIdentity user = userAccountApi.loadByEmailForLogin(email);
 
-        enforceAccountActive(user);
-
         if (!userAccountApi.passwordMatches(password, user)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
+
+        enforceAccountActive(user);
 
         String token = jwtService.generateToken(user);
         return new AuthResponse(token, mapToDto(user));

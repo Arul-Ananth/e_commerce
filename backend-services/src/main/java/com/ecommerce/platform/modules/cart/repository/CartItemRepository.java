@@ -10,18 +10,16 @@ import java.util.List;
 import java.util.Optional;
 
 public interface CartItemRepository extends JpaRepository<CartItem, Long> {
-    @Query("select ci from CartItem ci where ci.cart.id = :cartId and ci.productId = :productId")
-    Optional<CartItem> findByCartIdAndProductId(@Param("cartId") Long cartId, @Param("productId") Long productId);
+    Optional<CartItem> findByCartIdAndProductId(Long cartId, Long productId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from CartItem ci where ci.cart.id = :cartId and ci.productId = :productId")
     void deleteByCartIdAndProductId(@Param("cartId") Long cartId, @Param("productId") Long productId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from CartItem ci where ci.cart.id = :cartId")
     void deleteByCartId(@Param("cartId") Long cartId);
 
     @Query("select ci from CartItem ci join ci.cart c where c.userId = :userId order by ci.id")
     List<CartItem> findByUserIdOrderById(@Param("userId") Long userId);
 }
-

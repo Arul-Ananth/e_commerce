@@ -1,6 +1,8 @@
 package com.ecommerce.platform.modules.media.controller;
 
 import com.ecommerce.platform.modules.media.dto.ImageUploadResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,8 +17,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -26,7 +28,13 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 @RequestMapping("/api/v1/images")
 public class ImageUploadController {
 
-    private static final Set<String> ALLOWED_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
+    private static final Logger log = LoggerFactory.getLogger(ImageUploadController.class);
+
+    private static final Map<String, String> ALLOWED_EXTENSIONS = Map.of(
+            "image/png", ".png",
+            "image/jpeg", ".jpg",
+            "image/webp", ".webp"
+    );
 
     private final Path uploadDir;
     private final String publicBaseUrl;
@@ -52,7 +60,7 @@ public class ImageUploadController {
             String contentType = normalizeContentType(file.getContentType());
             validateImage(contentType, bytes);
 
-            String extension = extensionFor(contentType);
+            String extension = ALLOWED_EXTENSIONS.get(contentType);
             String newFilename = UUID.randomUUID() + extension;
 
             Files.createDirectories(uploadDir);
@@ -64,6 +72,7 @@ public class ImageUploadController {
             Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
             return ResponseEntity.ok(new ImageUploadResponse(publicBaseUrl + newFilename));
         } catch (IOException e) {
+            log.error("Failed to store uploaded image in {}", uploadDir, e);
             throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to upload image");
         }
     }
@@ -81,7 +90,7 @@ public class ImageUploadController {
         if (rawType == null || rawType.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Content type is required");
         }
-        String normalized = rawType.toLowerCase();
+        String normalized = rawType.toLowerCase(Locale.ROOT);
         if ("image/jpg".equals(normalized)) {
             return "image/jpeg";
         }
@@ -89,7 +98,7 @@ public class ImageUploadController {
     }
 
     private void validateImage(String contentType, byte[] bytes) {
-        if (!ALLOWED_TYPES.contains(contentType)) {
+        if (!ALLOWED_EXTENSIONS.containsKey(contentType)) {
             throw new ResponseStatusException(BAD_REQUEST, "Unsupported content type");
         }
         if (!matchesSignature(contentType, bytes)) {
@@ -129,13 +138,5 @@ public class ImageUploadController {
         return bytes.length >= 12
                 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
                 && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
-    }
-
-    private String extensionFor(String contentType) {
-        return Map.of(
-                "image/png", ".png",
-                "image/jpeg", ".jpg",
-                "image/webp", ".webp"
-        ).get(contentType);
     }
 }

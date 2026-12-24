@@ -1,5 +1,6 @@
 package com.ecommerce.platform.checkout;
 
+import com.ecommerce.platform.modules.checkout.payment.core.HmacSignatureVerifier;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyRequest;
 import com.ecommerce.platform.modules.checkout.payment.stripe.StripeCheckoutSession;
 import com.ecommerce.platform.modules.checkout.payment.stripe.StripePaymentService;
@@ -8,9 +9,6 @@ import com.ecommerce.platform.modules.checkout.payment.stripe.StripeWebhookVerif
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,8 +20,8 @@ class StripePaymentServiceTest {
     @Test
     void webhook_exposes_client_reference_as_merchant_order_id() {
         StripeProperties properties = new StripeProperties(
-                "", "", SECRET, "https://api.stripe.com/v1",
-                "http://localhost/success", "http://localhost/cancel", "usd", 3000, 10000, 1
+                "", SECRET, "https://api.stripe.com/v1",
+                "http://localhost/success", "http://localhost/cancel", 3000, 10000, 1
         );
         StripePaymentService service = new StripePaymentService(
                 (orderId, currency, items, key) -> new StripeCheckoutSession(
@@ -44,17 +42,7 @@ class StripePaymentServiceTest {
 
     private String signature(String payload) {
         long timestamp = Instant.now().getEpochSecond();
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal((timestamp + "." + payload).getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(digest.length * 2);
-            for (byte value : digest) {
-                hex.append(String.format("%02x", value));
-            }
-            return "t=" + timestamp + ",v1=" + hex;
-        } catch (Exception exception) {
-            throw new IllegalStateException(exception);
-        }
+        String hex = HmacSignatureVerifier.hmacSha256Hex(SECRET, timestamp + "." + payload, "err");
+        return "t=" + timestamp + ",v1=" + hex;
     }
 }

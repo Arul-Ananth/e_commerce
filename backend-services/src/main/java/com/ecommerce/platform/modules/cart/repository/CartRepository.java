@@ -10,11 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface CartRepository extends JpaRepository<Cart, Long> {
-    @Query("select c from Cart c where c.userId = :userId")
-    Optional<Cart> findByUserId(@Param("userId") Long userId);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Cart c where c.userId = :userId")
     Optional<Cart> findByUserIdForUpdate(@Param("userId") Long userId);
 }
-

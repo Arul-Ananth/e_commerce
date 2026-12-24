@@ -37,7 +37,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             try {
                 Jws<Claims> jws = jwtService.parseToken(token);
-                AuthenticatedUser user = jwtService.toAuthenticatedUser(jws.getBody());
+                AuthenticatedUser user = jwtService.toAuthenticatedUser(jws.getPayload());
+
+                if (!user.isEnabled() || !user.isAccountNonLocked()) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Account is disabled or locked");
+                    return;
+                }
 
                 var authentication = new UsernamePasswordAuthenticationToken(
                         user,

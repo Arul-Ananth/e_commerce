@@ -10,4 +10,10 @@ public record CatalogDiscount(
         LocalDate startDate,
         LocalDate endDate
 ) {
+    public boolean isActiveOn(LocalDate date) {
+        if (startDate != null && startDate.isAfter(date)) {
+            return false;
+        }
+        return endDate == null || !endDate.isBefore(date);
+    }
 }

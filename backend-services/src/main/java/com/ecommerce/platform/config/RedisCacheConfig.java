@@ -14,6 +14,7 @@ import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 import java.time.Duration;
 import java.util.Map;
@@ -38,8 +39,16 @@ public class RedisCacheConfig implements CachingConfigurer {
     public RedisCacheConfiguration redisCacheConfiguration(
             @Value("${app.cache.default-ttl-minutes:10}") long defaultTtlMinutes
     ) {
+        var typeValidator = BasicPolymorphicTypeValidator.builder()
+                .allowIfBaseType(Object.class)
+                .allowIfSubType("com.ecommerce.platform.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .allowIfSubType("java.math.")
+                .build();
+
         var serializer = GenericJacksonJsonRedisSerializer.builder()
-                .enableUnsafeDefaultTyping()
+                .enableDefaultTyping(typeValidator)
                 .typePropertyName("@class")
                 .build();
 
@@ -78,8 +87,7 @@ public class RedisCacheConfig implements CachingConfigurer {
     private Map<String, RedisCacheConfiguration> perCacheConfigurations(RedisCacheConfiguration defaults) {
         return Map.of(
                 // Keep this map as the single place for future cache-specific TTL overrides.
-                CacheNames.USER_CART, defaults.entryTtl(Duration.ofMinutes(5)),
-                CacheNames.USER_ROLES, defaults.entryTtl(Duration.ofMinutes(5))
+                CacheNames.USER_CART, defaults.entryTtl(Duration.ofMinutes(5))
         );
     }
 }

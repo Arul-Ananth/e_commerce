@@ -5,12 +5,10 @@ import com.ecommerce.platform.modules.auth.security.AuthenticatedUser;
 import com.ecommerce.platform.modules.users.dto.UserAdminDto;
 import com.ecommerce.platform.modules.users.dto.request.ToggleEmployeeRoleRequest;
 import com.ecommerce.platform.modules.users.dto.request.UpdateUserDiscountRequest;
-import com.ecommerce.platform.modules.users.model.Role;
 import com.ecommerce.platform.modules.users.model.User;
 import com.ecommerce.platform.modules.users.repository.RoleRepository;
 import com.ecommerce.platform.modules.users.repository.UserRepository;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,37 +33,28 @@ public class UserService {
     @Transactional(readOnly = true)
     public Page<UserAdminDto> getUsers(int page, int size) {
         return userRepository.findAllWithRoles(PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")))
-                .map(this::toAdminDto);
+                .map(UserAdminDto::from);
     }
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = CacheNames.USER_ROLES, key = "#id"),
-            @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
-    })
+    @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
     public UserAdminDto flagUser(Long id, AuthenticatedUser actor) {
         var target = getExistingUser(id);
         enforceManagerTargetRestrictions(actor, target);
         target.setFlagged(true);
-        return toAdminDto(userRepository.save(target));
+        return UserAdminDto.from(target);
     }
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = CacheNames.USER_ROLES, key = "#id"),
-            @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
-    })
+    @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
     public UserAdminDto unflagUser(Long id) {
         var target = getExistingUser(id);
         target.setFlagged(false);
-        return toAdminDto(userRepository.save(target));
+        return UserAdminDto.from(target);
     }
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = CacheNames.USER_ROLES, key = "#id"),
-            @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
-    })
+    @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
@@ -74,10 +63,7 @@ public class UserService {
     }
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = CacheNames.USER_ROLES, key = "#id"),
-            @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
-    })
+    @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
     public UserAdminDto updateUserDiscount(Long id, UpdateUserDiscountRequest request, AuthenticatedUser actor) {
         var target = getExistingUser(id);
         enforceManagerTargetRestrictions(actor, target);
@@ -95,14 +81,11 @@ public class UserService {
             target.setUserDiscountEndDate(request.endDate());
         }
 
-        return toAdminDto(userRepository.save(target));
+        return UserAdminDto.from(target);
     }
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(cacheNames = CacheNames.USER_ROLES, key = "#id"),
-            @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
-    })
+    @CacheEvict(cacheNames = CacheNames.USER_CART, key = "#id")
     public UserAdminDto setEmployeeRole(Long id, ToggleEmployeeRoleRequest request) {
         var target = getExistingUser(id);
         var employeeRole = roleRepository.findByName("ROLE_EMPLOYEE")
@@ -114,7 +97,7 @@ public class UserService {
             target.getRoles().removeIf(role -> "ROLE_EMPLOYEE".equals(role.getName()));
         }
 
-        return toAdminDto(userRepository.save(target));
+        return UserAdminDto.from(target);
     }
 
     private void enforceManagerTargetRestrictions(AuthenticatedUser actor, User target) {
@@ -137,18 +120,5 @@ public class UserService {
     private User getExistingUser(Long id) {
         return userRepository.findByIdWithRoles(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-    }
-
-    public UserAdminDto toAdminDto(User user) {
-        return new UserAdminDto(
-                user.getId(),
-                user.getEmail(),
-                user.getDisplayName(),
-                user.getRoles().stream().map(Role::getName).toList(),
-                user.isFlagged(),
-                user.getUserDiscountPercentage(),
-                user.getUserDiscountStartDate(),
-                user.getUserDiscountEndDate()
-        );
     }
 }

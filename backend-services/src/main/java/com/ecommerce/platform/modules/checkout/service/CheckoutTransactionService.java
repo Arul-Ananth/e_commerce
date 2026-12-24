@@ -13,9 +13,12 @@ import com.ecommerce.platform.modules.checkout.model.PaymentTransaction;
 import com.ecommerce.platform.modules.checkout.model.WebhookEventLog;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentResponse;
 import com.ecommerce.platform.modules.checkout.payment.core.PaymentVerifyResponse;
+import com.ecommerce.platform.modules.checkout.payment.core.WebhookPayloadUtils;
 import com.ecommerce.platform.modules.checkout.repository.CheckoutOrderRepository;
 import com.ecommerce.platform.modules.checkout.repository.PaymentTransactionRepository;
 import com.ecommerce.platform.modules.checkout.repository.WebhookEventLogRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,8 @@ import java.util.UUID;
 
 @Service
 public class CheckoutTransactionService {
+
+    private static final Logger log = LoggerFactory.getLogger(CheckoutTransactionService.class);
 
     private final CheckoutOrderRepository checkoutOrderRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
@@ -61,7 +66,6 @@ public class CheckoutTransactionService {
         transaction.setStatus(PaymentStatus.PENDING);
         transaction.setIdempotencyKey(UUID.randomUUID().toString());
         paymentTransactionRepository.save(transaction);
-        savedOrder.setPaymentTransaction(transaction);
 
         return new PreparedCheckout(savedOrder.getId(), savedOrder.getCurrency(), transaction.getIdempotencyKey());
     }
@@ -75,10 +79,9 @@ public class CheckoutTransactionService {
         if (response.status() != null && transaction.getStatus() == PaymentStatus.PENDING) {
             transaction.setStatus(response.status());
         }
-        transaction.setProviderSessionId(blankToNull(response.providerReferenceId()));
-        transaction.setPaymentIntentId(blankToNull(response.paymentReferenceId()));
+        transaction.setProviderSessionId(WebhookPayloadUtils.blankToNull(response.providerReferenceId()));
+        transaction.setPaymentIntentId(WebhookPayloadUtils.blankToNull(response.paymentReferenceId()));
         transaction.setExpiresAt(response.expiresAt());
-        paymentTransactionRepository.save(transaction);
     }
 
     @Transactional
@@ -88,19 +91,21 @@ public class CheckoutTransactionService {
             return;
         }
         transaction.setStatus(PaymentStatus.FAILED);
-        transaction.setFailureReason(blankToNull(reason));
+        transaction.setFailureReason(WebhookPayloadUtils.blankToNull(reason));
         transaction.getOrder().setStatus(OrderStatus.FAILED);
-        paymentTransactionRepository.save(transaction);
-        checkoutOrderRepository.save(transaction.getOrder());
     }
 
     @Transactional
     public void applyWebhook(PaymentProvider provider, String eventId, PaymentVerifyResponse event) {
         PaymentTransaction transaction = findTransaction(provider, event)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.SERVICE_UNAVAILABLE,
-                        "Payment transaction is not available yet; retry webhook"
-                ));
+                .orElseThrow(() -> {
+                    log.warn("Unmatched webhook event provider={} eventId={} orderId={}",
+                            provider, eventId, event.merchantOrderId());
+                    return new ResponseStatusException(
+                            HttpStatus.SERVICE_UNAVAILABLE,
+                            "Payment transaction is not available yet; retry webhook"
+                    );
+                });
 
         if (webhookEventLogRepository.existsByEventId(eventId)) {
             return;
@@ -112,11 +117,13 @@ public class CheckoutTransactionService {
             return;
         }
 
-        if (event.providerReferenceId() != null && !event.providerReferenceId().isBlank()) {
-            transaction.setProviderSessionId(event.providerReferenceId());
+        String providerReference = WebhookPayloadUtils.blankToNull(event.providerReferenceId());
+        if (providerReference != null) {
+            transaction.setProviderSessionId(providerReference);
         }
-        if (event.paymentReferenceId() != null && !event.paymentReferenceId().isBlank()) {
-            transaction.setPaymentIntentId(event.paymentReferenceId());
+        String paymentReference = WebhookPayloadUtils.blankToNull(event.paymentReferenceId());
+        if (paymentReference != null) {
+            transaction.setPaymentIntentId(paymentReference);
         }
         transaction.setLastWebhookEventId(eventId);
 
@@ -126,29 +133,23 @@ public class CheckoutTransactionService {
         if (nextStatus == PaymentStatus.SUCCEEDED) {
             transaction.setStatus(PaymentStatus.SUCCEEDED);
             order.setStatus(OrderStatus.PAID);
-            paymentTransactionRepository.save(transaction);
-            checkoutOrderRepository.save(order);
             cartService.clearByUserId(order.getUserId());
             return;
         }
 
         if (nextStatus == PaymentStatus.EXPIRED) {
             transaction.setStatus(PaymentStatus.EXPIRED);
-            paymentTransactionRepository.save(transaction);
             if (order.getStatus() != OrderStatus.PAID) {
                 order.setStatus(OrderStatus.EXPIRED);
-                checkoutOrderRepository.save(order);
             }
             return;
         }
 
         if (nextStatus == PaymentStatus.FAILED) {
             transaction.setStatus(PaymentStatus.FAILED);
-            transaction.setFailureReason(blankToNull(event.message()));
-            paymentTransactionRepository.save(transaction);
+            transaction.setFailureReason(WebhookPayloadUtils.blankToNull(event.message()));
             if (order.getStatus() != OrderStatus.PAID) {
                 order.setStatus(OrderStatus.FAILED);
-                checkoutOrderRepository.save(order);
             }
         }
     }
@@ -159,7 +160,7 @@ public class CheckoutTransactionService {
     }
 
     private Optional<PaymentTransaction> findTransaction(PaymentProvider provider, PaymentVerifyResponse event) {
-        String providerReference = blankToNull(event.providerReferenceId());
+        String providerReference = WebhookPayloadUtils.blankToNull(event.providerReferenceId());
         if (providerReference != null) {
             Optional<PaymentTransaction> match =
                     paymentTransactionRepository.findByProviderAndProviderSessionId(provider, providerReference);
@@ -168,7 +169,7 @@ public class CheckoutTransactionService {
             }
         }
 
-        String paymentReference = blankToNull(event.paymentReferenceId());
+        String paymentReference = WebhookPayloadUtils.blankToNull(event.paymentReferenceId());
         if (paymentReference != null) {
             Optional<PaymentTransaction> match =
                     paymentTransactionRepository.findByProviderAndPaymentIntentId(provider, paymentReference);
@@ -188,7 +189,6 @@ public class CheckoutTransactionService {
         order.setUserId(user.getId());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setCurrency(currency);
-        order.setTotalAmount(BigDecimal.ZERO);
 
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (CartItemDto item : cart.items()) {
@@ -213,13 +213,6 @@ public class CheckoutTransactionService {
 
     private BigDecimal defaultDecimal(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
-    }
-
-    private String blankToNull(String value) {
-        if (value == null || value.isBlank() || "null".equalsIgnoreCase(value)) {
-            return null;
-        }
-        return value;
     }
 
     public record PreparedCheckout(Long orderId, String currency, String idempotencyKey) {

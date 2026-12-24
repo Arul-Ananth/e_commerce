@@ -2,8 +2,8 @@ package com.ecommerce.platform.modules.catalog.api;
 
 import com.ecommerce.platform.modules.catalog.model.Discount;
 import com.ecommerce.platform.modules.catalog.model.Product;
-import com.ecommerce.platform.modules.catalog.repository.ProductImageRow;
 import com.ecommerce.platform.modules.catalog.repository.ProductRepository;
+import com.ecommerce.platform.modules.catalog.service.ProductService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +22,11 @@ import java.util.stream.Collectors;
 public class CatalogApi {
 
     private final ProductRepository productRepository;
+    private final ProductService productService;
 
-    public CatalogApi(ProductRepository productRepository) {
+    public CatalogApi(ProductRepository productRepository, ProductService productService) {
         this.productRepository = productRepository;
-    }
-
-    @Transactional(readOnly = true)
-    public CatalogCartProduct getProductForCart(Long productId) {
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
-        return toCartProduct(product);
+        this.productService = productService;
     }
 
     @Transactional(readOnly = true)
@@ -58,10 +53,11 @@ public class CatalogApi {
 
     @Transactional(readOnly = true)
     public CatalogDiscount getBestActiveDiscount(Long productId) {
+        LocalDate today = LocalDate.now();
         Product product = productRepository.findForCartMutationById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
         return product.getDiscounts().stream()
-                .filter(this::isDiscountActive)
+                .filter(discount -> discount.isActiveOn(today))
                 .max(Comparator.comparing(Discount::getPercentage))
                 .map(this::toDiscount)
                 .orElse(null);
@@ -69,11 +65,12 @@ public class CatalogApi {
 
     @Transactional(readOnly = true)
     public CatalogDiscount getActiveDiscount(Long productId, Long discountId) {
+        LocalDate today = LocalDate.now();
         Product product = productRepository.findForCartMutationById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
         return product.getDiscounts().stream()
                 .filter(discount -> discount.getId().equals(discountId))
-                .filter(this::isDiscountActive)
+                .filter(discount -> discount.isActiveOn(today))
                 .findFirst()
                 .map(this::toDiscount)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or inactive discount"));
@@ -96,22 +93,16 @@ public class CatalogApi {
         return discounts;
     }
 
-    @Transactional(readOnly = true)
     public Map<Long, String> getPrimaryImagesByProductIds(List<Long> productIds) {
-        if (productIds.isEmpty()) {
+        if (productIds == null || productIds.isEmpty()) {
             return Map.of();
         }
-
-        Map<Long, String> primaryImages = new LinkedHashMap<>();
-        for (Long productId : productIds) {
-            primaryImages.put(productId, null);
-        }
-
-        for (ProductImageRow row : productRepository.findImageRowsByProductIds(productIds)) {
-            primaryImages.computeIfAbsent(row.productId(), k -> row.imageUrl());
-        }
-
-        return primaryImages;
+        List<Long> canonicalIds = productIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+        return productService.getPrimaryImagesByProductIds(canonicalIds);
     }
 
     private CatalogCartProduct toCartProduct(Product product) {
@@ -126,13 +117,5 @@ public class CatalogApi {
                 discount.getStartDate(),
                 discount.getEndDate()
         );
-    }
-
-    private boolean isDiscountActive(Discount discount) {
-        LocalDate today = LocalDate.now();
-        if (discount.getStartDate() != null && discount.getStartDate().isAfter(today)) {
-            return false;
-        }
-        return discount.getEndDate() == null || !discount.getEndDate().isBefore(today);
     }
 }
