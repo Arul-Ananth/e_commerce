@@ -41,6 +41,7 @@ Date: 2026-07-05
 - Frontend route, auth, and API usage behavior are now documented under `docs/frontend/`.
 
 ## Deferred TODOs
+- **Prometheus + Grafana monitoring**: Add a Prometheus + Grafana setup for time-series dashboards and alerting on `/actuator/prometheus` metrics.
 - **RFC 9457 `ProblemDetail` migration**: Currently `GlobalExceptionHandler` returns the custom `ApiError` record to preserve frontend compatibility (`extractApiErrorMessage` reads `error.response.data.message`). Migrate to Spring Boot 4's native `ProblemDetail` (`ResponseEntityExceptionHandler`) together with a coordinated frontend update when ready.
 - **Phase 3 modernization (deferred)**:
   - Migrate remaining raw `@Value` properties (`JwtService`, `SecurityConfig`, `RedisCacheConfig`, `StaticResourceConfig`, `ImageUploadController`, `PaymentServiceResolver`, `CheckoutService`) to `@Validated @ConfigurationProperties` records.
