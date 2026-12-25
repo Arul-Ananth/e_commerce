@@ -33,16 +33,20 @@ const Sidebar = ({ drawerOpen, toggleDrawer, categories, selectedCategory, setSe
             anchor="left"
             open={drawerOpen}
             onClose={handleClose}
-            ModalProps={{ keepMounted: true }}
+            slotProps={{
+                root: { keepMounted: true },
+                paper: {
+                    sx: {
+                        width: DRAWER_WIDTH,
+                        boxSizing: "border-box",
+                        transition: "transform 225ms ease, width 0.3s ease",
+                        overflowX: "hidden",
+                    },
+                },
+            }}
             sx={{
                 width: drawerOpen ? DRAWER_WIDTH : 0,
                 flexShrink: 0,
-                "& .MuiDrawer-paper": {
-                    width: DRAWER_WIDTH,
-                    boxSizing: "border-box",
-                    transition: "transform 225ms ease, width 0.3s ease",
-                    overflowX: "hidden",
-                },
             }}
         >
             <Toolbar sx={{ justifyContent: "flex-end" }}>

@@ -31,7 +31,8 @@ export default function Login() {
         try {
             const response = await ApiService.login(formData);
             if (!response.token || !response.user) {
-                throw new Error("Invalid server response: Missing token or user data.");
+                setError("Invalid server response: Missing token or user data.");
+                return;
             }
 
             login(response.token, response.user);

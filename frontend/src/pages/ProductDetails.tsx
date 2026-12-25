@@ -35,10 +35,7 @@ function isDiscountActive(discount: Discount): boolean {
     if (start && start > today) {
         return false;
     }
-    if (end && end < today) {
-        return false;
-    }
-    return true;
+    return !end || end >= today;
 }
 
 function getBestDiscount(discounts: Discount[]): Discount | null {
@@ -130,10 +127,7 @@ function ProductDetails() {
         if (start > today) {
             return false;
         }
-        if (end && end < today) {
-            return false;
-        }
-        return true;
+        return !end || end >= today;
     };
 
     const handleAddToCart = async () => {

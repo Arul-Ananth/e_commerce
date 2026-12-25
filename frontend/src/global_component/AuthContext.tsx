@@ -25,20 +25,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
             const token = localStorage.getItem("token");
             const storedUser = localStorage.getItem("user");
 
+            const clearStoredAuth = () => {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+                ApiService.clearAuthToken();
+            };
+
             if (token && storedUser && storedUser !== "undefined") {
                 try {
                     const parsedUser: unknown = JSON.parse(storedUser);
                     if (!isStoredUser(parsedUser)) {
-                        throw new Error("Stored user payload is invalid");
+                        console.error("Corrupted auth data found, clearing...");
+                        clearStoredAuth();
+                    } else {
+                        ApiService.setAuthToken(token);
+                        setIsAuthenticated(true);
+                        setUser(parsedUser);
                     }
-                    ApiService.setAuthToken(token);
-                    setIsAuthenticated(true);
-                    setUser(parsedUser);
                 } catch (error) {
                     console.error("Corrupted auth data found, clearing...", error);
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-                    ApiService.clearAuthToken();
+                    clearStoredAuth();
                 }
             } else {
                 ApiService.clearAuthToken();

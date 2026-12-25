@@ -65,15 +65,17 @@ function AddProduct() {
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setLoading(true);
         setError("");
         setSuccess(false);
 
+        const price = Number(formData.price);
+        if (!Number.isFinite(price) || price <= 0) {
+            setError("Price must be a valid positive number.");
+            return;
+        }
+
+        setLoading(true);
         try {
-            const price = Number(formData.price);
-            if (!Number.isFinite(price) || price <= 0) {
-                throw new Error("Price must be a valid positive number.");
-            }
 
             const hasDiscount = formData.discountPercentage !== "" && formData.discountStartDate !== "";
             const discounts: Discount[] = hasDiscount
