@@ -1,7 +1,11 @@
-﻿import { AppBar, Toolbar, Typography, Button, IconButton, Badge, Box, Link as MuiLink } from "@mui/material";
+﻿import { AppBar, Toolbar, Typography, Button, IconButton, Badge, Box, Link as MuiLink, Tooltip } from "@mui/material";
+import { useColorScheme } from "@mui/material/styles";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import MenuIcon from "@mui/icons-material/Menu";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import LightModeIcon from "@mui/icons-material/LightMode";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import SettingsBrightnessIcon from "@mui/icons-material/SettingsBrightness";
+import { useNavigate } from "react-router-dom";
 import { useCart } from "../global_component/cart-context";
 import { useAuth } from "../global_component/auth-context";
 
@@ -9,10 +13,36 @@ interface HeaderProps {
     onMenuClick: (nextState?: boolean) => void;
 }
 
+const MODE_ORDER = ["system", "light", "dark"] as const;
+
 export default function Header({ onMenuClick }: HeaderProps) {
     const navigate = useNavigate();
     const { cartCount } = useCart();
     const { isAuthenticated, logout, user } = useAuth();
+    const { mode, setMode } = useColorScheme();
+
+    const currentMode = mode ?? "system";
+
+    const handleCycleColorMode = () => {
+        const nextIndex = (MODE_ORDER.indexOf(currentMode) + 1) % MODE_ORDER.length;
+        setMode(MODE_ORDER[nextIndex]);
+    };
+
+    const modeLabel =
+        currentMode === "light"
+            ? "Theme: Light (switch to Dark)"
+            : currentMode === "dark"
+              ? "Theme: Dark (switch to System)"
+              : "Theme: System (switch to Light)";
+
+    const modeIcon =
+        currentMode === "light" ? (
+            <LightModeIcon />
+        ) : currentMode === "dark" ? (
+            <DarkModeIcon />
+        ) : (
+            <SettingsBrightnessIcon />
+        );
 
     const handleLoginLogout = () => {
         if (isAuthenticated) {
@@ -37,13 +67,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
                 </IconButton>
 
                 <Box sx={{ flexGrow: 1 }}>
-                    <MuiLink
-                        component={RouterLink}
-                        to="/"
-                        color="inherit"
-                        underline="none"
-                        variant="h6"
-                    >
+                    <MuiLink href="/" color="inherit" underline="none" variant="h6">
                         E-Commerce
                     </MuiLink>
                 </Box>
@@ -54,6 +78,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
                             Hello, {user.username || user.email}
                         </Typography>
                     )}
+
+                    <Tooltip title={modeLabel}>
+                        <IconButton color="inherit" aria-label={modeLabel} onClick={handleCycleColorMode}>
+                            {modeIcon}
+                        </IconButton>
+                    </Tooltip>
 
                     <IconButton
                         color="inherit"

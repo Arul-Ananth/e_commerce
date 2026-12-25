@@ -1,6 +1,4 @@
-﻿import { Card, CardActionArea, CardContent, Typography } from "@mui/material";
-import { LazyLoadImage } from "react-lazy-load-image-component";
-import { Link as RouterLink } from "react-router-dom";
+﻿import { Card, CardActionArea, CardContent, CardMedia, Typography } from "@mui/material";
 import type { Product } from "../types/models";
 
 interface ProductCardProps {
@@ -13,17 +11,16 @@ function ProductCard({ product }: ProductCardProps) {
     return (
         <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
             <CardActionArea
-                component={RouterLink}
-                to={`/product/${product.id}`}
+                href={`/product/${product.id}`}
                 sx={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "stretch" }}
             >
-                <LazyLoadImage
+                <CardMedia
+                    component="img"
+                    height="180"
+                    image={primaryImage}
                     alt={product.name}
-                    src={primaryImage}
-                    effect="blur"
-                    width="100%"
-                    height="180px"
-                    style={{ objectFit: "cover", display: "block" }}
+                    loading="lazy"
+                    sx={{ objectFit: "cover" }}
                 />
                 <CardContent sx={{ flexGrow: 1 }}>
                     <Typography variant="h6" gutterBottom>

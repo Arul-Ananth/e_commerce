@@ -1,13 +1,14 @@
 import { createTheme } from "@mui/material/styles";
+import type { LinkProps } from "@mui/material/Link";
+import LinkBehavior from "./components/LinkBehavior";
 
 const theme = createTheme({
-    palette: {
-        mode: "dark",
-        primary: { main: "#1976d2" },
-        background: {
-            default: "#121212",
-            paper: "#1e1e1e",
-        },
+    cssVariables: {
+        colorSchemeSelector: "data",
+    },
+    colorSchemes: {
+        light: true,
+        dark: true,
     },
     shape: {
         borderRadius: 8,
@@ -15,7 +16,13 @@ const theme = createTheme({
     components: {
         MuiLink: {
             defaultProps: {
+                component: LinkBehavior,
                 underline: "hover",
+            } as LinkProps,
+        },
+        MuiButtonBase: {
+            defaultProps: {
+                LinkComponent: LinkBehavior,
             },
         },
         MuiPaper: {

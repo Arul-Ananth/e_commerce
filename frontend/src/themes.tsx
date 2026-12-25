@@ -4,8 +4,8 @@ import theme from "./theme";
 
 export function AppThemeProvider({ children }: PropsWithChildren) {
     return (
-        <ThemeProvider theme={theme}>
-            <CssBaseline />
+        <ThemeProvider theme={theme} defaultMode="system">
+            <CssBaseline enableColorScheme />
             {children}
         </ThemeProvider>
     );

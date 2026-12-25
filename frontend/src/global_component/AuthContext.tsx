@@ -3,6 +3,7 @@ import type { PropsWithChildren } from "react";
 import ApiService from "../api/ApiService";
 import type { User } from "../types/models";
 import { AuthContext } from "./auth-context";
+import { LoadingState } from "../components/PageState";
 import type { AuthContextValue } from "./auth-context";
 
 function isStoredUser(value: unknown): value is User {
@@ -75,11 +76,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
 
     if (loading) {
-        return (
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "50px" }}>
-                Loading Application...
-            </div>
-        );
+        return <LoadingState label="Loading application..." fullHeight />;
     }
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
