@@ -6,8 +6,8 @@ import LightModeIcon from "@mui/icons-material/LightMode";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import SettingsBrightnessIcon from "@mui/icons-material/SettingsBrightness";
 import { useNavigate } from "react-router-dom";
-import { useCart } from "../global_component/cart-context";
-import { useAuth } from "../global_component/auth-context";
+import { useCart } from "../context/cart-context";
+import { useAuth } from "../context/auth-context";
 
 interface HeaderProps {
     onMenuClick: (nextState?: boolean) => void;

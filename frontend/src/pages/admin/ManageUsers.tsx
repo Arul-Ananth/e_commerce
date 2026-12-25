@@ -29,8 +29,8 @@ import {
     setEmployeeRole,
     extractApiErrorMessage,
 } from "../../api/ApiService";
-import { useAuth } from "../../global_component/auth-context";
-import { hasRole } from "../../global_component/authUtils";
+import { useAuth } from "../../context/auth-context";
+import { hasRole } from "../../utils/authUtils";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { LoadingState, StatusMessage } from "../../components/PageState";
 import type { User } from "../../types/models";

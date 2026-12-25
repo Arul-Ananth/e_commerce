@@ -21,10 +21,10 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { useNavigate } from "react-router-dom";
-import { useCart } from "../global_component/cart-context";
-import { useAuth } from "../global_component/auth-context";
+import { useCart } from "../context/cart-context";
+import { useAuth } from "../context/auth-context";
 import ApiService, { extractApiErrorMessage } from "../api/ApiService";
-import { redirectToLogin } from "../global_component/authUtils";
+import { redirectToLogin } from "../utils/authUtils";
 import { KeyValueRow, LoadingState } from "../components/PageState";
 import { DiscountChip, PriceDisplay } from "../components/PriceDisplay";
 import { formatCurrency } from "../utils/format";
@@ -32,7 +32,7 @@ import type { CartItem } from "../types/models";
 
 const PENDING_CHECKOUT_ORDER_KEY = "pendingCheckoutOrderId";
 
-export default function Buy() {
+export default function Checkout() {
     const navigate = useNavigate();
     const { cartItems, updateQuantity, removeFromCart, loading } = useCart();
     const { isAuthenticated } = useAuth();

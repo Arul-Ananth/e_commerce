@@ -1,6 +1,6 @@
 import { createTheme } from "@mui/material/styles";
 import type { LinkProps } from "@mui/material/Link";
-import LinkBehavior from "./components/LinkBehavior";
+import LinkBehavior from "../components/LinkBehavior";
 
 const theme = createTheme({
     cssVariables: {

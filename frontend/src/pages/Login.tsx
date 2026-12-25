@@ -2,7 +2,7 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate, useLocation, Link as RouterLink } from "react-router-dom";
 import { Box, Button, Link as MuiLink, TextField } from "@mui/material";
-import { useAuth } from "../global_component/auth-context";
+import { useAuth } from "../context/auth-context";
 import ApiService, { extractApiErrorMessage } from "../api/ApiService";
 import FormCard from "../components/FormCard";
 import type { LoginRequest } from "../types/models";

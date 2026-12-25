@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import ApiService from "../api/ApiService";
-import { useCart } from "../global_component/cart-context";
+import { useCart } from "../context/cart-context";
 import { LoadingState } from "../components/PageState";
 
 const PENDING_CHECKOUT_ORDER_KEY = "pendingCheckoutOrderId";

@@ -21,9 +21,9 @@ import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 
 import { fetchProduct, fetchReviews } from "../api/ApiService";
-import { useCart } from "../global_component/cart-context";
-import { useAuth } from "../global_component/auth-context";
-import { redirectToLogin } from "../global_component/authUtils";
+import { useCart } from "../context/cart-context";
+import { useAuth } from "../context/auth-context";
+import { redirectToLogin } from "../utils/authUtils";
 import { LoadingState, StatusMessage } from "../components/PageState";
 import { DiscountChip, PriceDisplay } from "../components/PriceDisplay";
 import type { Discount, Product, Review } from "../types/models";

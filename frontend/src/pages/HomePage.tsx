@@ -1,18 +1,18 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Box } from "@mui/material";
-import Sidebar from "./Sidebar";
-import ProductGrid from "./ProductGrid";
-import { LoadingState } from "./PageState";
+import Sidebar from "../components/Sidebar";
+import ProductGrid from "../components/ProductGrid";
+import { LoadingState } from "../components/PageState";
 import { DRAWER_WIDTH } from "../constants/layout";
 import { fetchCategories, fetchProducts } from "../api/ApiService";
 import type { Product } from "../types/models";
 
-interface BodyProps {
+interface HomePageProps {
     drawerOpen: boolean;
     toggleDrawer: (nextState?: boolean) => void;
 }
 
-function Body({ drawerOpen, toggleDrawer }: BodyProps) {
+export default function HomePage({ drawerOpen, toggleDrawer }: HomePageProps) {
     const [categories, setCategories] = useState<string[]>([]);
     const [selectedCategory, setSelectedCategory] = useState("All");
     const [products, setProducts] = useState<Product[]>([]);
@@ -85,5 +85,3 @@ function Body({ drawerOpen, toggleDrawer }: BodyProps) {
         </Box>
     );
 }
-
-export default Body;

@@ -1,19 +1,17 @@
 import { lazy, Suspense, useState } from "react";
-import type { PropsWithChildren, ReactElement } from "react";
-import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 import Header from "./components/Header";
 import { LoadingState } from "./components/PageState";
-import AdminRoute from "./global_component/AdminRoute";
-import { AuthProvider } from "./global_component/AuthContext";
-import { CartProvider } from "./global_component/CartContext";
-import ManagerRoute from "./global_component/ManagerRoute";
-import { useAuth } from "./global_component/auth-context";
-import { buildLoginRedirectPath } from "./global_component/authUtils";
+import { AuthProvider } from "./context/AuthContext";
+import { CartProvider } from "./context/CartContext";
+import AdminRoute from "./routes/AdminRoute";
+import ManagerRoute from "./routes/ManagerRoute";
+import ProtectedRoute from "./routes/ProtectedRoute";
 
-const MainPage = lazy(() => import("./pages/MainPage"));
+const HomePage = lazy(() => import("./pages/HomePage"));
 const SignUp = lazy(() => import("./pages/SignUp"));
 const ProductDetails = lazy(() => import("./pages/ProductDetails"));
-const Buy = lazy(() => import("./pages/Buy"));
+const Checkout = lazy(() => import("./pages/Checkout"));
 const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
 const LoadTestCheckout = lazy(() => import("./pages/LoadTestCheckout"));
 const Login = lazy(() => import("./pages/Login"));
@@ -22,18 +20,6 @@ const AddManager = lazy(() => import("./pages/admin/AddManager"));
 const ManageUsers = lazy(() => import("./pages/admin/ManageUsers"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const ManagerDashboard = lazy(() => import("./pages/admin/ManagerDashboard"));
-
-function ProtectedRoute({ children }: PropsWithChildren): ReactElement {
-    const { isAuthenticated } = useAuth();
-    const location = useLocation();
-
-    if (!isAuthenticated) {
-        const redirectTarget = `${location.pathname}${location.search}`;
-        return <Navigate to={buildLoginRedirectPath(redirectTarget)} replace />;
-    }
-
-    return <>{children}</>;
-}
 
 export default function App() {
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -49,7 +35,7 @@ export default function App() {
                     <Header onMenuClick={toggleDrawer} />
                     <Suspense fallback={<LoadingState label="Loading page..." fullHeight />}>
                         <Routes>
-                            <Route path="/" element={<MainPage drawerOpen={drawerOpen} toggleDrawer={toggleDrawer} />} />
+                            <Route path="/" element={<HomePage drawerOpen={drawerOpen} toggleDrawer={toggleDrawer} />} />
                             <Route path="/product/:id" element={<ProductDetails />} />
                             <Route path="/login" element={<Login />} />
                             <Route path="/signup" element={<SignUp />} />
@@ -71,7 +57,7 @@ export default function App() {
                                 path="/checkout"
                                 element={
                                     <ProtectedRoute>
-                                        <Buy />
+                                        <Checkout />
                                     </ProtectedRoute>
                                 }
                             />
