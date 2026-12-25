@@ -1,5 +1,4 @@
 import { Fragment, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import {
     Box,
     Button,
@@ -16,42 +15,22 @@ import {
     Typography,
     Alert,
     CircularProgress,
-    Toolbar,
     Container,
-    Chip,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../global_component/cart-context";
 import { useAuth } from "../global_component/auth-context";
 import ApiService, { extractApiErrorMessage } from "../api/ApiService";
 import { redirectToLogin } from "../global_component/authUtils";
+import { KeyValueRow, LoadingState } from "../components/PageState";
+import { DiscountChip, PriceDisplay } from "../components/PriceDisplay";
+import { formatCurrency } from "../utils/format";
 import type { CartItem } from "../types/models";
 
-const currency = new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-});
-
 const PENDING_CHECKOUT_ORDER_KEY = "pendingCheckoutOrderId";
-
-interface RowProps {
-    label: ReactNode;
-    value: ReactNode;
-}
-
-function Row({ label, value }: RowProps) {
-    return (
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-            {typeof label === "string" || typeof label === "number" ? <Typography variant="body2" color="text.secondary">{label}</Typography> : label}
-            {typeof value === "string" || typeof value === "number" ? <Typography variant="body2">{value}</Typography> : value}
-        </Stack>
-    );
-}
 
 export default function Buy() {
     const navigate = useNavigate();
@@ -121,37 +100,44 @@ export default function Buy() {
     };
 
     if (loading) {
-        return (
-            <Box sx={{ p: 3, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <CircularProgress />
-            </Box>
-        );
+        return <LoadingState label="Loading cart..." fullHeight />;
     }
 
     if (!cartItems.length) {
         return (
-            <Box sx={{ p: 3 }}>
-                <Typography variant="h5" sx={{ mb: 1 }}>Your cart is empty</Typography>
+            <Container maxWidth="md" sx={{ py: 4 }}>
+                <Typography variant="h5" sx={{ mb: 1 }}>
+                    Your cart is empty
+                </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     Add items to your cart and proceed to checkout.
                 </Typography>
-                <Button variant="contained" onClick={() => navigate("/")}>Continue Shopping</Button>
-            </Box>
+                <Button variant="contained" onClick={() => navigate("/")}>
+                    Continue Shopping
+                </Button>
+            </Container>
         );
     }
 
     return (
-        <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", bgcolor: "background.default", width: "100vw" }}>
-            <Toolbar />
-            <Container maxWidth={false} sx={{ flex: 1, py: 2, px: { xs: 2, sm: 3 } }}>
-                <Typography variant="h5" sx={{ mb: 2 }}>Checkout</Typography>
+        <Box sx={{ bgcolor: "background.default", py: 3 }}>
+            <Container maxWidth="xl">
+                <Typography component="h1" variant="h5" sx={{ mb: 2 }}>
+                    Checkout
+                </Typography>
 
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                {error && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        {error}
+                    </Alert>
+                )}
 
-                <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ width: "100%" }}>
+                <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                     <Card sx={{ flex: 2, minWidth: 0 }}>
                         <CardContent>
-                            <Typography variant="h6" sx={{ mb: 1.5 }}>Items ({cartItems.length})</Typography>
+                            <Typography variant="h6" sx={{ mb: 1.5 }}>
+                                Items ({cartItems.length})
+                            </Typography>
                             <Divider sx={{ mb: 1.5 }} />
 
                             <List disablePadding>
@@ -166,14 +152,29 @@ export default function Buy() {
                                                 component="li"
                                                 secondaryAction={
                                                     <Stack direction="row" alignItems="center" spacing={0.5}>
-                                                        <IconButton size="small" onClick={() => handleQtyDecrease(item.id, item.quantity)}>
+                                                        <IconButton
+                                                            size="small"
+                                                            aria-label={`Decrease quantity for ${item.title}`}
+                                                            onClick={() => handleQtyDecrease(item.id, item.quantity)}
+                                                        >
                                                             <RemoveIcon fontSize="small" />
                                                         </IconButton>
-                                                        <Typography variant="body2" sx={{ width: 28, textAlign: "center" }}>{item.quantity}</Typography>
-                                                        <IconButton size="small" onClick={() => handleQtyIncrease(item.id, item.quantity)}>
+                                                        <Typography variant="body2" sx={{ width: 28, textAlign: "center" }}>
+                                                            {item.quantity}
+                                                        </Typography>
+                                                        <IconButton
+                                                            size="small"
+                                                            aria-label={`Increase quantity for ${item.title}`}
+                                                            onClick={() => handleQtyIncrease(item.id, item.quantity)}
+                                                        >
                                                             <AddIcon fontSize="small" />
                                                         </IconButton>
-                                                        <IconButton color="error" size="small" onClick={() => removeFromCart(item.id)}>
+                                                        <IconButton
+                                                            color="error"
+                                                            size="small"
+                                                            aria-label={`Remove ${item.title} from cart`}
+                                                            onClick={() => removeFromCart(item.id)}
+                                                        >
                                                             <DeleteOutlineIcon fontSize="small" />
                                                         </IconButton>
                                                     </Stack>
@@ -183,38 +184,35 @@ export default function Buy() {
                                                     <Avatar variant="rounded" src={item.imageUrl} alt={item.title} sx={{ width: 56, height: 56 }} />
                                                 </ListItemAvatar>
                                                 <ListItemText
-                                                    primary={<Typography variant="subtitle1" noWrap title={item.title}>{item.title}</Typography>}
-                                                    secondaryTypographyProps={{ component: "div" }}
+                                                    primary={
+                                                        <Typography variant="subtitle1" noWrap title={item.title}>
+                                                            {item.title}
+                                                        </Typography>
+                                                    }
+                                                    slotProps={{ secondary: { component: "div" } }}
                                                     secondary={
                                                         <Box sx={{ mt: 0.5 }}>
-                                                            <Stack direction="row" alignItems="center" spacing={1}>
-                                                                {hasDiscount && (
-                                                                    <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>
-                                                                        {currency.format(Number(item.price))}
-                                                                    </Typography>
-                                                                )}
-                                                                <Typography variant="body2" fontWeight={hasDiscount ? "bold" : "normal"} color={hasDiscount ? "success.main" : "text.primary"}>
-                                                                    {currency.format(finalPrice)} x {item.quantity}
-                                                                </Typography>
-                                                            </Stack>
+                                                            <PriceDisplay
+                                                                originalPrice={Number(item.price)}
+                                                                finalPrice={finalPrice}
+                                                                hasDiscount={hasDiscount}
+                                                                quantity={item.quantity}
+                                                            />
 
                                                             {hasDiscount && (
-                                                                <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: "wrap" }}>
+                                                                <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: "wrap", rowGap: 0.5 }}>
                                                                     {productDiscount && (
-                                                                        <Chip
-                                                                            icon={<LocalOfferIcon fontSize="small" style={{ color: "inherit" }} />}
+                                                                        <DiscountChip
                                                                             label={`${productDiscount.description || "Deal"} (-${productDiscount.percentage}%)`}
-                                                                            size="small"
-                                                                            color="success"
-                                                                            variant="outlined"
-                                                                            sx={{ height: 20, fontSize: "0.7rem" }}
+                                                                            showIcon
+                                                                            compact
                                                                         />
                                                                     )}
                                                                     {Number(item.userDiscountPercentage || 0) > 0 && (
-                                                                        <Chip label={`User (-${item.userDiscountPercentage}%)`} size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: "0.7rem" }} />
+                                                                        <DiscountChip label={`User (-${item.userDiscountPercentage}%)`} compact />
                                                                     )}
                                                                     {Number(item.employeeDiscountPercentage || 0) > 0 && (
-                                                                        <Chip label={`Employee (-${item.employeeDiscountPercentage}%)`} size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: "0.7rem" }} />
+                                                                        <DiscountChip label={`Employee (-${item.employeeDiscountPercentage}%)`} compact />
                                                                     )}
                                                                 </Stack>
                                                             )}
@@ -232,22 +230,36 @@ export default function Buy() {
 
                     <Card sx={{ flex: 1, minWidth: 280, height: "fit-content" }}>
                         <CardContent>
-                            <Typography variant="h6" sx={{ mb: 1 }}>Order Summary</Typography>
+                            <Typography variant="h6" sx={{ mb: 1 }}>
+                                Order Summary
+                            </Typography>
                             <Divider sx={{ mb: 2 }} />
 
                             <Stack spacing={1.2}>
-                                <Row label="Subtotal" value={currency.format(subtotal)} />
+                                <KeyValueRow label="Subtotal" value={formatCurrency(subtotal)} />
                                 {totalSavings > 0 && (
-                                    <Row
-                                        label={<Typography color="success.main" variant="body2">Total Savings</Typography>}
-                                        value={<Typography color="success.main" variant="body2">-{currency.format(totalSavings)}</Typography>}
+                                    <KeyValueRow
+                                        label={
+                                            <Typography color="success.main" variant="body2">
+                                                Total Savings
+                                            </Typography>
+                                        }
+                                        value={
+                                            <Typography color="success.main" variant="body2">
+                                                -{formatCurrency(totalSavings)}
+                                            </Typography>
+                                        }
                                     />
                                 )}
-                                <Row label="Shipping" value="Free" />
+                                <KeyValueRow label="Shipping" value="Free" />
                                 <Divider />
-                                <Row
+                                <KeyValueRow
                                     label={<Typography variant="subtitle1">Total</Typography>}
-                                    value={<Typography variant="subtitle1" color="primary">{currency.format(subtotal)}</Typography>}
+                                    value={
+                                        <Typography variant="subtitle1" color="primary">
+                                            {formatCurrency(subtotal)}
+                                        </Typography>
+                                    }
                                 />
                             </Stack>
 
@@ -263,7 +275,9 @@ export default function Buy() {
                                 {placing ? "Processing..." : "Place Order"}
                             </Button>
 
-                            <Button variant="text" fullWidth sx={{ mt: 1 }} onClick={() => navigate("/")}>Continue Shopping</Button>
+                            <Button variant="text" fullWidth sx={{ mt: 1 }} onClick={() => navigate("/")}>
+                                Continue Shopping
+                            </Button>
                         </CardContent>
                     </Card>
                 </Stack>
@@ -271,4 +285,3 @@ export default function Buy() {
         </Box>
     );
 }
-

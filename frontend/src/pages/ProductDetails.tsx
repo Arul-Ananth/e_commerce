@@ -1,18 +1,32 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Box, Typography, Button, Grid, Card, CardMedia, Rating, Stack, Radio, RadioGroup, FormControlLabel, FormControl, FormLabel, Chip } from "@mui/material";
+import {
+    Box,
+    Typography,
+    Button,
+    Grid,
+    Card,
+    CardMedia,
+    Rating,
+    Stack,
+    Radio,
+    RadioGroup,
+    FormControlLabel,
+    FormControl,
+    FormLabel,
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
-import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 
 import { fetchProduct, fetchReviews } from "../api/ApiService";
 import { useCart } from "../global_component/cart-context";
 import { useAuth } from "../global_component/auth-context";
 import { redirectToLogin } from "../global_component/authUtils";
+import { LoadingState, StatusMessage } from "../components/PageState";
+import { DiscountChip, PriceDisplay } from "../components/PriceDisplay";
 import type { Discount, Product, Review } from "../types/models";
-
-const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" });
 
 function isDiscountActive(discount: Discount): boolean {
     const today = new Date();
@@ -167,20 +181,20 @@ function ProductDetails() {
     };
 
     if (isLoading) {
-        return <p>Loading product...</p>;
+        return <LoadingState label="Loading product..." fullHeight />;
     }
 
     if (loadError) {
-        return <p>{loadError}</p>;
+        return <StatusMessage severity="error" message={loadError} />;
     }
 
     if (!product) {
-        return <p>Product not found.</p>;
+        return <StatusMessage severity="info" message="Product not found." />;
     }
 
     return (
-        <Box sx={{ p: 4 }}>
-            <Typography variant="h4" gutterBottom>
+        <Box sx={{ p: { xs: 2, sm: 4 } }}>
+            <Typography component="h1" variant="h4" gutterBottom>
                 {product.name}
             </Typography>
 
@@ -210,17 +224,17 @@ function ProductDetails() {
                                     control={<Radio color="success" sx={{ mt: 1 }} />}
                                     label={
                                         <Box
-                                            sx={{
+                                            sx={(theme) => ({
                                                 p: 1.5,
                                                 width: "100%",
-                                                border: "1px dashed #2e7d32",
+                                                border: `1px dashed ${theme.palette.success.main}`,
                                                 borderRadius: 1,
-                                                bgcolor: "rgba(46, 125, 50, 0.05)",
+                                                bgcolor: alpha(theme.palette.success.main, 0.08),
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 alignItems: "center",
                                                 ml: 1,
-                                            }}
+                                            })}
                                         >
                                             <Box>
                                                 <Typography variant="body2" fontWeight="bold" color="success.main">
@@ -253,7 +267,7 @@ function ProductDetails() {
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography variant="body1" paragraph>
+                    <Typography variant="body1" sx={{ mb: 2 }}>
                         {product.description}
                     </Typography>
                     <Typography variant="subtitle1" color="text.secondary">
@@ -261,27 +275,16 @@ function ProductDetails() {
                     </Typography>
 
                     <Box sx={{ mt: 1, mb: 2 }}>
-                        {selectedDiscount ? (
-                            <Box>
-                                <Typography variant="h6" sx={{ textDecoration: "line-through", color: "text.secondary" }}>
-                                    {currency.format(Number(product.price))}
-                                </Typography>
-                                <Typography variant="h4" color="success.main" fontWeight="bold">
-                                    {currency.format(calculatePrice())}
-                                </Typography>
-                            </Box>
-                        ) : (
-                            <Typography variant="h5">Price: {currency.format(Number(product.price))}</Typography>
-                        )}
+                        <PriceDisplay
+                            originalPrice={Number(product.price)}
+                            finalPrice={calculatePrice()}
+                            hasDiscount={Boolean(selectedDiscount)}
+                            size="large"
+                        />
                         {isUserDiscountActive() && (
-                            <Chip
-                                icon={<LocalOfferIcon fontSize="small" style={{ color: "inherit" }} />}
-                                label={`User discount (-${user?.userDiscountPercentage}%)`}
-                                size="small"
-                                color="success"
-                                variant="outlined"
-                                sx={{ mt: 1 }}
-                            />
+                            <Box sx={{ mt: 1 }}>
+                                <DiscountChip label={`User discount (-${user?.userDiscountPercentage}%)`} showIcon />
+                            </Box>
                         )}
                     </Box>
 
@@ -308,7 +311,9 @@ function ProductDetails() {
                     reviews.map((review) => (
                         <Card key={review.id ?? `${review.user}-${review.comment}`} sx={{ mt: 2, p: 2 }}>
                             <Stack direction="row" spacing={1} alignItems="center" mb={1}>
-                                <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>{review.user}</Typography>
+                                <Typography variant="subtitle2" fontWeight="bold">
+                                    {review.user}
+                                </Typography>
                                 <Rating value={review.rating} readOnly size="small" />
                             </Stack>
                             <Typography variant="body2">{review.comment}</Typography>

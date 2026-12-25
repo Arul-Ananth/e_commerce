@@ -1,7 +1,8 @@
 ﻿import { useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
-import { Box, TextField, Button, Typography, Paper, Alert } from "@mui/material";
+import { Box, Button, TextField } from "@mui/material";
 import { registerManager, extractApiErrorMessage } from "../../api/ApiService";
+import FormCard from "../../components/FormCard";
 
 interface ManagerForm {
     email: string;
@@ -33,19 +34,19 @@ export default function AddManager() {
     };
 
     return (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <Paper sx={{ p: 4, width: 400 }}>
-                <Typography variant="h5" mb={2}>Create Manager Account</Typography>
-                {msg && <Alert severity={msg.type} sx={{ mb: 2 }}>{msg.text}</Alert>}
-                <form onSubmit={handleSubmit}>
-                    <TextField fullWidth label="Username" margin="normal" name="username" value={formData.username} onChange={handleChange} />
-                    <TextField fullWidth label="Email" margin="normal" name="email" value={formData.email} onChange={handleChange} />
-                    <TextField fullWidth label="Password" type="password" margin="normal" name="password" value={formData.password} onChange={handleChange} />
-                    <Button type="submit" variant="contained" fullWidth sx={{ mt: 2 }}>
-                        Create Manager
-                    </Button>
-                </form>
-            </Paper>
-        </Box>
+        <FormCard
+            title="Create Manager Account"
+            error={msg?.type === "error" ? msg.text : undefined}
+            success={msg?.type === "success" ? msg.text : undefined}
+        >
+            <Box component="form" onSubmit={handleSubmit}>
+                <TextField fullWidth label="Username" margin="normal" name="username" value={formData.username} onChange={handleChange} />
+                <TextField fullWidth label="Email" margin="normal" name="email" value={formData.email} onChange={handleChange} />
+                <TextField fullWidth label="Password" type="password" margin="normal" name="password" value={formData.password} onChange={handleChange} />
+                <Button type="submit" variant="contained" fullWidth sx={{ mt: 2 }}>
+                    Create Manager
+                </Button>
+            </Box>
+        </FormCard>
     );
 }

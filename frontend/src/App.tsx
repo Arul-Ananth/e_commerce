@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import type { PropsWithChildren, ReactElement } from "react";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
+import { LoadingState } from "./components/PageState";
 import AdminRoute from "./global_component/AdminRoute";
 import { AuthProvider } from "./global_component/AuthContext";
 import { CartProvider } from "./global_component/CartContext";
@@ -46,7 +47,7 @@ export default function App() {
             <CartProvider>
                 <Router>
                     <Header onMenuClick={toggleDrawer} />
-                    <Suspense fallback={<div role="status" aria-live="polite">Loading page...</div>}>
+                    <Suspense fallback={<LoadingState label="Loading page..." fullHeight />}>
                         <Routes>
                             <Route path="/" element={<MainPage drawerOpen={drawerOpen} toggleDrawer={toggleDrawer} />} />
                             <Route path="/product/:id" element={<ProductDetails />} />

@@ -1,9 +1,10 @@
 ﻿import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link as RouterLink } from "react-router-dom";
+import { Box, Button, Link as MuiLink, TextField } from "@mui/material";
 import { useAuth } from "../global_component/auth-context";
 import ApiService, { extractApiErrorMessage } from "../api/ApiService";
-import { Box, Button, TextField, Typography, Paper, Alert, Container } from "@mui/material";
+import FormCard from "../components/FormCard";
 import type { LoginRequest } from "../types/models";
 
 export default function Login() {
@@ -45,60 +46,43 @@ export default function Login() {
     };
 
     return (
-        <Container component="main" maxWidth="xs">
-            <Box
-                sx={{
-                    marginTop: 8,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                }}
-            >
-                <Paper elevation={3} sx={{ p: 4, width: "100%" }}>
-                    <Typography component="h1" variant="h5" align="center" gutterBottom>
-                        Sign In
-                    </Typography>
+        <FormCard title="Sign In" error={error}>
+            <Box component="form" onSubmit={handleSubmit}>
+                <TextField
+                    margin="normal"
+                    required
+                    fullWidth
+                    id="email"
+                    label="Email Address"
+                    name="email"
+                    autoComplete="email"
+                    autoFocus
+                    value={formData.email}
+                    onChange={handleChange}
+                />
+                <TextField
+                    margin="normal"
+                    required
+                    fullWidth
+                    name="password"
+                    label="Password"
+                    type="password"
+                    id="password"
+                    autoComplete="current-password"
+                    value={formData.password}
+                    onChange={handleChange}
+                />
 
-                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                <Button type="submit" fullWidth variant="contained" sx={{ mt: 3, mb: 2 }} disabled={loading}>
+                    {loading ? "Signing in..." : "Sign In"}
+                </Button>
 
-                    <form onSubmit={handleSubmit}>
-                        <TextField
-                            margin="normal"
-                            required
-                            fullWidth
-                            id="email"
-                            label="Email Address"
-                            name="email"
-                            autoComplete="email"
-                            autoFocus
-                            value={formData.email}
-                            onChange={handleChange}
-                        />
-                        <TextField
-                            margin="normal"
-                            required
-                            fullWidth
-                            name="password"
-                            label="Password"
-                            type="password"
-                            id="password"
-                            autoComplete="current-password"
-                            value={formData.password}
-                            onChange={handleChange}
-                        />
-
-                        <Button type="submit" fullWidth variant="contained" sx={{ mt: 3, mb: 2 }} disabled={loading}>
-                            {loading ? "Signing in..." : "Sign In"}
-                        </Button>
-
-                        <Box display="flex" justifyContent="center">
-                            <Link to="/signup" style={{ textDecoration: "none", color: "#1976d2" }}>
-                                {"Don't have an account? Sign Up"}
-                            </Link>
-                        </Box>
-                    </form>
-                </Paper>
+                <Box display="flex" justifyContent="center">
+                    <MuiLink component={RouterLink} to="/signup" variant="body2">
+                        Don&apos;t have an account? Sign Up
+                    </MuiLink>
+                </Box>
             </Box>
-        </Container>
+        </FormCard>
     );
 }

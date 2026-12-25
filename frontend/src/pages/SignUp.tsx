@@ -1,8 +1,9 @@
 ﻿import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Box, TextField, Button, Typography, Paper } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { Box, Button, Link as MuiLink, TextField } from "@mui/material";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import apiService, { extractApiErrorMessage } from "../api/ApiService";
+import FormCard from "../components/FormCard";
 
 interface SignUpForm {
     username: string;
@@ -61,46 +62,34 @@ function SignUp() {
     };
 
     return (
-        <Box
-            sx={{
-                position: "fixed",
-                inset: 0,
-                zIndex: (theme) => theme.zIndex.appBar - 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100vw",
-                height: "100vh",
-                overflowY: "auto",
-                bgcolor: "#f4f6f8",
-            }}
-        >
-            <Paper elevation={3} sx={{ p: 4, width: 350, maxWidth: "90vw" }}>
-                <Typography variant="h5" align="center" gutterBottom>
-                    Sign Up
-                </Typography>
-                <form onSubmit={handleSubmit}>
-                    <TextField label="Username" name="username" fullWidth margin="normal" required value={formData.username} onChange={handleChange} />
-                    <TextField label="Email" name="email" type="email" fullWidth margin="normal" required value={formData.email} onChange={handleChange} />
-                    <TextField label="Password" name="password" type="password" fullWidth margin="normal" required value={formData.password} onChange={handleChange} />
-                    <TextField label="Confirm Password" name="confirmPassword" type="password" fullWidth margin="normal" required value={formData.confirmPassword} onChange={handleChange} />
-                    <TextField label="Captcha" name="captcha" fullWidth margin="normal" required value={formData.captcha} onChange={handleChange} />
-                    <Typography variant="caption" sx={{ color: "gray" }}>
-                        Enter "1234" for demo
-                    </Typography>
+        <FormCard title="Sign Up" error={error}>
+            <Box component="form" onSubmit={handleSubmit}>
+                <TextField label="Username" name="username" fullWidth margin="normal" required value={formData.username} onChange={handleChange} />
+                <TextField label="Email" name="email" type="email" fullWidth margin="normal" required value={formData.email} onChange={handleChange} />
+                <TextField label="Password" name="password" type="password" fullWidth margin="normal" required value={formData.password} onChange={handleChange} />
+                <TextField label="Confirm Password" name="confirmPassword" type="password" fullWidth margin="normal" required value={formData.confirmPassword} onChange={handleChange} />
+                <TextField
+                    label="Captcha"
+                    name="captcha"
+                    fullWidth
+                    margin="normal"
+                    required
+                    value={formData.captcha}
+                    onChange={handleChange}
+                    helperText='Enter "1234" for demo'
+                />
 
-                    {error && (
-                        <Typography color="error" variant="body2" sx={{ mt: 1 }}>
-                            {error}
-                        </Typography>
-                    )}
+                <Button type="submit" fullWidth variant="contained" sx={{ mt: 3, mb: 2 }} disabled={submitting}>
+                    {submitting ? "Signing up..." : "Sign Up"}
+                </Button>
 
-                    <Button type="submit" fullWidth variant="contained" sx={{ mt: 2 }} disabled={submitting}>
-                        {submitting ? "Signing up..." : "Sign Up"}
-                    </Button>
-                </form>
-            </Paper>
-        </Box>
+                <Box display="flex" justifyContent="center">
+                    <MuiLink component={RouterLink} to="/login" variant="body2">
+                        Already have an account? Sign In
+                    </MuiLink>
+                </Box>
+            </Box>
+        </FormCard>
     );
 }
 

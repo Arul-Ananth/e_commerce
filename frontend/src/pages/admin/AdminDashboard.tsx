@@ -1,10 +1,24 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { Box, Typography, Paper, Grid, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Stack, Alert, CircularProgress } from "@mui/material";
+import {
+    Alert,
+    Button,
+    Paper,
+    Snackbar,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    Typography,
+} from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { fetchProducts, deleteProduct, extractApiErrorMessage } from "../../api/ApiService";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import DashboardLayout from "../../components/DashboardLayout";
+import { LoadingState } from "../../components/PageState";
+import { formatCurrency } from "../../utils/format";
 import type { Product } from "../../types/models";
-
-const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" });
 
 interface ProductRow {
     id: number;
@@ -18,6 +32,9 @@ export default function AdminDashboard() {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
 
     useEffect(() => {
         const load = async () => {
@@ -37,17 +54,21 @@ export default function AdminDashboard() {
         load().catch((e: unknown) => console.error("Product load error", e));
     }, []);
 
-    const handleRemove = async (id: number) => {
-        if (!window.confirm("Remove this product? This cannot be undone.")) {
+    const handleConfirmRemove = async () => {
+        if (pendingDeleteId === null) {
             return;
         }
 
+        setDeleting(true);
         try {
-            await deleteProduct(id);
-            setProducts((prev) => prev.filter((p) => p.id !== id));
+            await deleteProduct(pendingDeleteId);
+            setProducts((prev) => prev.filter((p) => p.id !== pendingDeleteId));
+            setPendingDeleteId(null);
         } catch (err) {
             console.error("Failed to delete product", err);
-            alert(extractApiErrorMessage(err, "Failed to remove product."));
+            setActionError(extractApiErrorMessage(err, "Failed to remove product."));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -64,71 +85,76 @@ export default function AdminDashboard() {
         });
     }, [products]);
 
+    const actions = [
+        { label: "Add Product", onClick: () => navigate("/admin/add-product") },
+        { label: "Add Manager", onClick: () => navigate("/admin/add-manager") },
+        { label: "Manage Users", onClick: () => navigate("/admin/users") },
+    ];
+
     return (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <Paper elevation={3} sx={{ p: 4, width: "100%", maxWidth: 1100 }}>
-                <Typography variant="h4" gutterBottom sx={{ fontWeight: "bold" }}>
-                    Admin Dashboard
+        <>
+            <DashboardLayout
+                title="Admin Dashboard"
+                subtitle="Manage products, users, and staff access."
+                actions={actions}
+            >
+                <Typography variant="h5" gutterBottom>
+                    Product List
                 </Typography>
-                <Typography variant="body1" sx={{ mb: 3 }}>
-                    Manage products, users, and staff access.
-                </Typography>
 
-                <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                        <Button fullWidth variant="contained" onClick={() => navigate("/admin/add-product")}>Add Product</Button>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                        <Button fullWidth variant="contained" onClick={() => navigate("/admin/add-manager")}>Add Manager</Button>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                        <Button fullWidth variant="contained" onClick={() => navigate("/admin/users")}>Manage Users</Button>
-                    </Grid>
-                </Grid>
+                {loading && <LoadingState label="Loading products..." />}
+                {error && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        {error}
+                    </Alert>
+                )}
+                {!loading && !error && rows.length === 0 && <Alert severity="info">No products found.</Alert>}
 
-                <Box sx={{ mt: 4 }}>
-                    <Typography variant="h5" gutterBottom>
-                        Product List
-                    </Typography>
-
-                    {loading && (
-                        <Stack alignItems="center" sx={{ py: 4 }}>
-                            <CircularProgress />
-                        </Stack>
-                    )}
-                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                    {!loading && !error && rows.length === 0 && <Alert severity="info">No products found.</Alert>}
-
-                    {!loading && !error && rows.length > 0 && (
-                        <TableContainer component={Paper} variant="outlined">
-                            <Table>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>Name</TableCell>
-                                        <TableCell>Price</TableCell>
-                                        <TableCell>Short Description</TableCell>
-                                        <TableCell align="right">Actions</TableCell>
+                {!loading && !error && rows.length > 0 && (
+                    <TableContainer component={Paper} variant="outlined">
+                        <Table>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Name</TableCell>
+                                    <TableCell>Price</TableCell>
+                                    <TableCell>Short Description</TableCell>
+                                    <TableCell align="right">Actions</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {rows.map((row) => (
+                                    <TableRow key={row.id}>
+                                        <TableCell>{row.name}</TableCell>
+                                        <TableCell>{formatCurrency(row.price)}</TableCell>
+                                        <TableCell>{row.shortDescription}</TableCell>
+                                        <TableCell align="right">
+                                            <Button color="error" variant="outlined" onClick={() => setPendingDeleteId(row.id)}>
+                                                Remove
+                                            </Button>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {rows.map((row) => (
-                                        <TableRow key={row.id}>
-                                            <TableCell>{row.name}</TableCell>
-                                            <TableCell>{currency.format(row.price)}</TableCell>
-                                            <TableCell>{row.shortDescription}</TableCell>
-                                            <TableCell align="right">
-                                                <Button color="error" variant="outlined" onClick={() => handleRemove(row.id)}>
-                                                    Remove
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
-                    )}
-                </Box>
-            </Paper>
-        </Box>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                )}
+            </DashboardLayout>
+
+            <ConfirmDialog
+                open={pendingDeleteId !== null}
+                title="Remove product?"
+                message="Remove this product? This cannot be undone."
+                confirmLabel="Remove"
+                loading={deleting}
+                onConfirm={handleConfirmRemove}
+                onClose={() => setPendingDeleteId(null)}
+            />
+
+            <Snackbar open={Boolean(actionError)} autoHideDuration={5000} onClose={() => setActionError(null)}>
+                <Alert severity="error" onClose={() => setActionError(null)}>
+                    {actionError}
+                </Alert>
+            </Snackbar>
+        </>
     );
 }

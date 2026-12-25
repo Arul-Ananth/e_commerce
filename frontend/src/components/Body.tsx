@@ -1,11 +1,11 @@
 ﻿import { useEffect, useState } from "react";
-import { Alert, Box, CircularProgress, Toolbar } from "@mui/material";
+import { Alert, Box } from "@mui/material";
 import Sidebar from "./Sidebar";
 import ProductGrid from "./ProductGrid";
+import { LoadingState } from "./PageState";
+import { DRAWER_WIDTH } from "../constants/layout";
 import { fetchCategories, fetchProducts } from "../api/ApiService";
 import type { Product } from "../types/models";
-
-const drawerWidth = 240;
 
 interface BodyProps {
     drawerOpen: boolean;
@@ -65,17 +65,22 @@ function Body({ drawerOpen, toggleDrawer }: BodyProps) {
                 sx={{
                     flexGrow: 1,
                     p: 3,
-                    width: drawerOpen ? `calc(100% - ${drawerWidth}px)` : "100%",
+                    width: drawerOpen ? `calc(100% - ${DRAWER_WIDTH}px)` : "100%",
                     transition: "width 0.3s ease",
                 }}
             >
-                <Toolbar />
-                {loadingProducts && <CircularProgress />}
-                {!loadingProducts && productsError && <Alert severity="error" sx={{ mb: 2 }}>{productsError}</Alert>}
-                {!loadingProducts && !productsError && products.length === 0 && (
-                    <Alert severity="info" sx={{ mb: 2 }}>No products available.</Alert>
+                {loadingProducts && <LoadingState label="Loading products..." />}
+                {!loadingProducts && productsError && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        {productsError}
+                    </Alert>
                 )}
-                {!loadingProducts && !productsError && <ProductGrid products={products} />}
+                {!loadingProducts && !productsError && products.length === 0 && (
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                        No products available.
+                    </Alert>
+                )}
+                {!loadingProducts && !productsError && products.length > 0 && <ProductGrid products={products} />}
             </Box>
         </Box>
     );

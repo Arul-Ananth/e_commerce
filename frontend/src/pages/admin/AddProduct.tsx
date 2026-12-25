@@ -1,10 +1,11 @@
 ﻿import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Box, TextField, Button, Typography, Paper, Grid, MenuItem, Alert, Stack, CircularProgress } from "@mui/material";
+import { Box, TextField, Button, Grid, MenuItem, Stack, CircularProgress } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
-import { addProduct, uploadImage, extractApiErrorMessage } from "../../api/ApiService";
-import type { Discount, ProductPayload } from "../../types/models";
 import { useNavigate } from "react-router-dom";
+import { addProduct, uploadImage, extractApiErrorMessage } from "../../api/ApiService";
+import FormCard from "../../components/FormCard";
+import type { Discount, ProductPayload } from "../../types/models";
 
 const CATEGORIES = ["Electronics", "Fashion", "Home", "Beauty", "Books", "Toys"];
 
@@ -76,12 +77,14 @@ function AddProduct() {
 
             const hasDiscount = formData.discountPercentage !== "" && formData.discountStartDate !== "";
             const discounts: Discount[] = hasDiscount
-                ? [{
-                    description: "Admin Discount",
-                    percentage: Number(formData.discountPercentage),
-                    startDate: formData.discountStartDate,
-                    endDate: formData.discountEndDate || null,
-                }]
+                ? [
+                      {
+                          description: "Admin Discount",
+                          percentage: Number(formData.discountPercentage),
+                          startDate: formData.discountStartDate,
+                          endDate: formData.discountEndDate || null,
+                      },
+                  ]
                 : [];
 
             const payload: ProductPayload = {
@@ -105,78 +108,105 @@ function AddProduct() {
     };
 
     return (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <Paper elevation={3} sx={{ p: 4, width: "100%", maxWidth: 800 }}>
-                <Typography variant="h4" gutterBottom sx={{ mb: 4, fontWeight: "bold" }}>
-                    Add New Product
-                </Typography>
+        <FormCard
+            title="Add New Product"
+            maxWidth="md"
+            titleAlign="left"
+            titleVariant="h4"
+            error={error}
+            success={success ? "Product added successfully!" : undefined}
+        >
+            <Box component="form" onSubmit={handleSubmit}>
+                <Grid container spacing={3}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField fullWidth label="Product Name" name="name" value={formData.name} onChange={handleChange} required />
+                    </Grid>
 
-                {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-                {success && <Alert severity="success" sx={{ mb: 3 }}>Product added successfully!</Alert>}
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField fullWidth select label="Category" name="category" value={formData.category} onChange={handleChange} required>
+                            {CATEGORIES.map((option) => (
+                                <MenuItem key={option} value={option}>
+                                    {option}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </Grid>
 
-                <form onSubmit={handleSubmit}>
-                    <Grid container spacing={3}>
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField fullWidth label="Product Name" name="name" value={formData.name} onChange={handleChange} required />
-                        </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField fullWidth label="Price" name="price" type="number" value={formData.price} onChange={handleChange} required />
+                    </Grid>
 
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField fullWidth select label="Category" name="category" value={formData.category} onChange={handleChange} required>
-                                {CATEGORIES.map((option) => (
-                                    <MenuItem key={option} value={option}>{option}</MenuItem>
-                                ))}
-                            </TextField>
-                        </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <Stack direction="row" spacing={2} alignItems="center">
+                            <Button variant="outlined" component="label" startIcon={<CloudUploadIcon />} disabled={uploading}>
+                                {uploading ? "Uploading..." : "Upload Image"}
+                                <input type="file" hidden accept="image/*" onChange={handleFileChange} />
+                            </Button>
+                            {uploading && <CircularProgress size={24} />}
+                        </Stack>
 
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField fullWidth label="Price" name="price" type="number" value={formData.price} onChange={handleChange} required />
-                        </Grid>
+                        <TextField
+                            fullWidth
+                            margin="dense"
+                            label="Image URL (Auto-filled)"
+                            name="imageUrl"
+                            value={formData.imageUrl}
+                            slotProps={{ input: { readOnly: true } }}
+                            helperText="Upload an image to generate this URL automatically"
+                        />
+                    </Grid>
 
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <Stack direction="row" spacing={2} alignItems="center">
-                                <Button variant="outlined" component="label" startIcon={<CloudUploadIcon />} disabled={uploading}>
-                                    {uploading ? "Uploading..." : "Upload Image"}
-                                    <input type="file" hidden accept="image/*" onChange={handleFileChange} />
-                                </Button>
-                                {uploading && <CircularProgress size={24} />}
-                            </Stack>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                            fullWidth
+                            label="Discount Percentage"
+                            name="discountPercentage"
+                            type="number"
+                            value={formData.discountPercentage}
+                            onChange={handleChange}
+                        />
+                    </Grid>
 
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                        <Stack spacing={2}>
                             <TextField
                                 fullWidth
-                                margin="dense"
-                                label="Image URL (Auto-filled)"
-                                name="imageUrl"
-                                value={formData.imageUrl}
-                                InputProps={{ readOnly: true }}
-                                helperText="Upload an image to generate this URL automatically"
+                                label="Discount Start Date"
+                                name="discountStartDate"
+                                type="date"
+                                value={formData.discountStartDate}
+                                onChange={handleChange}
+                                slotProps={{ inputLabel: { shrink: true } }}
                             />
-                        </Grid>
-
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField fullWidth label="Discount Percentage" name="discountPercentage" type="number" value={formData.discountPercentage} onChange={handleChange} />
-                        </Grid>
-
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                            <TextField fullWidth label="Discount Start Date" name="discountStartDate" type="date" value={formData.discountStartDate} onChange={handleChange} InputLabelProps={{ shrink: true }} />
-                            <TextField fullWidth label="Discount End Date" name="discountEndDate" type="date" value={formData.discountEndDate} onChange={handleChange} InputLabelProps={{ shrink: true }} />
-                        </Grid>
-
-                        <Grid size={{ xs: 12 }}>
-                            <TextField fullWidth multiline rows={4} label="Description" name="description" value={formData.description} onChange={handleChange} required />
-                        </Grid>
-
-                        <Grid size={{ xs: 12 }}>
-                            <Stack direction="row" spacing={2} justifyContent="flex-end">
-                                <Button variant="outlined" onClick={() => navigate("/")} disabled={loading}>Cancel</Button>
-                                <Button type="submit" variant="contained" size="large" disabled={loading || uploading || !formData.imageUrl}>
-                                    {loading ? "Publishing..." : "Publish Product"}
-                                </Button>
-                            </Stack>
-                        </Grid>
+                            <TextField
+                                fullWidth
+                                label="Discount End Date"
+                                name="discountEndDate"
+                                type="date"
+                                value={formData.discountEndDate}
+                                onChange={handleChange}
+                                slotProps={{ inputLabel: { shrink: true } }}
+                            />
+                        </Stack>
                     </Grid>
-                </form>
-            </Paper>
-        </Box>
+
+                    <Grid size={{ xs: 12 }}>
+                        <TextField fullWidth multiline rows={4} label="Description" name="description" value={formData.description} onChange={handleChange} required />
+                    </Grid>
+
+                    <Grid size={{ xs: 12 }}>
+                        <Stack direction="row" spacing={2} justifyContent="flex-end">
+                            <Button variant="outlined" onClick={() => navigate("/")} disabled={loading}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" variant="contained" size="large" disabled={loading || uploading || !formData.imageUrl}>
+                                {loading ? "Publishing..." : "Publish Product"}
+                            </Button>
+                        </Stack>
+                    </Grid>
+                </Grid>
+            </Box>
+        </FormCard>
     );
 }
 

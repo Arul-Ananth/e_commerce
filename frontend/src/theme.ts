@@ -1,4 +1,4 @@
-import { createTheme } from "@mui/material";
+import { createTheme } from "@mui/material/styles";
 
 const theme = createTheme({
     palette: {
@@ -7,6 +7,21 @@ const theme = createTheme({
         background: {
             default: "#121212",
             paper: "#1e1e1e",
+        },
+    },
+    shape: {
+        borderRadius: 8,
+    },
+    components: {
+        MuiLink: {
+            defaultProps: {
+                underline: "hover",
+            },
+        },
+        MuiPaper: {
+            defaultProps: {
+                elevation: 2,
+            },
         },
     },
 });

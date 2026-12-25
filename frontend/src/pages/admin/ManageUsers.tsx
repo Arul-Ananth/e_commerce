@@ -1,12 +1,38 @@
 ﻿import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
-import { Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Button, Chip, CircularProgress, Alert, TextField } from "@mui/material";
+import {
+    Alert,
+    Box,
+    Button,
+    Chip,
+    Paper,
+    Snackbar,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TextField,
+    Typography,
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import FlagIcon from "@mui/icons-material/Flag";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import { getAllUsers, deleteUser, flagUser, unflagUser, updateUserDiscount, setEmployeeRole, extractApiErrorMessage } from "../../api/ApiService";
+import {
+    getAllUsers,
+    deleteUser,
+    flagUser,
+    unflagUser,
+    updateUserDiscount,
+    setEmployeeRole,
+    extractApiErrorMessage,
+} from "../../api/ApiService";
 import { useAuth } from "../../global_component/auth-context";
 import { hasRole } from "../../global_component/authUtils";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import { LoadingState, StatusMessage } from "../../components/PageState";
 import type { User } from "../../types/models";
 
 type EditMap = Record<number, string>;
@@ -26,6 +52,9 @@ export default function ManageUsers() {
     const [discountEndEdits, setDiscountEndEdits] = useState<EditMap>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const [snackbar, setSnackbar] = useState<{ severity: "error" | "warning"; message: string } | null>(null);
     const { user: currentUser } = useAuth();
 
     const isAdmin = hasRole(currentUser, "ROLE_ADMIN");
@@ -58,15 +87,19 @@ export default function ManageUsers() {
         loadUsers({ resetEdits: false, surfaceError: true }).catch((e: unknown) => console.error("Load users failed", e));
     }, []);
 
-    const handleDelete = async (id: number) => {
-        if (!window.confirm("Are you sure? This deletes the user permanently.")) {
+    const handleConfirmDelete = async () => {
+        if (pendingDeleteId === null) {
             return;
         }
+        setDeleting(true);
         try {
-            await deleteUser(id);
+            await deleteUser(pendingDeleteId);
+            setPendingDeleteId(null);
             await loadUsers({ resetEdits: true, surfaceError: false });
         } catch (err) {
-            alert(extractApiErrorMessage(err, "Failed to delete user."));
+            setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to delete user.") });
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -75,7 +108,7 @@ export default function ManageUsers() {
             await flagUser(id);
             await loadUsers({ resetEdits: true, surfaceError: false });
         } catch (err) {
-            alert(extractApiErrorMessage(err, "Failed to flag user."));
+            setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to flag user.") });
         }
     };
 
@@ -84,7 +117,7 @@ export default function ManageUsers() {
             await unflagUser(id);
             await loadUsers({ resetEdits: true, surfaceError: false });
         } catch (err) {
-            alert(extractApiErrorMessage(err, "Failed to unflag user."));
+            setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to unflag user.") });
         }
     };
 
@@ -104,13 +137,13 @@ export default function ManageUsers() {
         const rawValue = discountEdits[id];
         const percentage = rawValue === "" || rawValue === undefined ? 0 : Number(rawValue);
         if (Number.isNaN(percentage) || percentage < 0 || percentage > 100) {
-            alert("Discount must be a number between 0 and 100.");
+            setSnackbar({ severity: "warning", message: "Discount must be a number between 0 and 100." });
             return;
         }
         const startDate = discountStartEdits[id];
         const endDate = discountEndEdits[id];
         if (percentage > 0 && !startDate) {
-            alert("Start date is required for a discount.");
+            setSnackbar({ severity: "warning", message: "Start date is required for a discount." });
             return;
         }
         try {
@@ -132,7 +165,7 @@ export default function ManageUsers() {
             });
             await loadUsers({ resetEdits: true, surfaceError: false });
         } catch (err) {
-            alert(extractApiErrorMessage(err, "Failed to update discount."));
+            setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to update discount.") });
         }
     };
 
@@ -141,23 +174,25 @@ export default function ManageUsers() {
             await setEmployeeRole(id, enabled);
             await loadUsers({ resetEdits: true, surfaceError: false });
         } catch (err) {
-            alert(extractApiErrorMessage(err, "Failed to update employee role."));
+            setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to update employee role.") });
         }
     };
 
     const getRoleNames = (roles?: string[]) => (Array.isArray(roles) ? roles : []);
 
     if (loading) {
-        return <Box p={4}><CircularProgress /></Box>;
+        return <LoadingState label="Loading users..." fullHeight />;
     }
 
     if (error) {
-        return <Box p={4}><Alert severity="error">{error}</Alert></Box>;
+        return <StatusMessage severity="error" message={error} />;
     }
 
     return (
-        <Box sx={{ p: 4 }}>
-            <Typography variant="h4" gutterBottom>User Management</Typography>
+        <Box sx={{ p: { xs: 2, sm: 4 } }}>
+            <Typography component="h1" variant="h4" gutterBottom>
+                User Management
+            </Typography>
             <TableContainer component={Paper}>
                 <Table>
                     <TableHead>
@@ -184,7 +219,12 @@ export default function ManageUsers() {
                             const discountEndValue = discountEndEdits[u.id] ?? (u.userDiscountEndDate ?? "");
 
                             return (
-                                <TableRow key={u.id} sx={{ backgroundColor: isUserFlagged ? "#d32f2f" : "inherit" }}>
+                                <TableRow
+                                    key={u.id}
+                                    sx={(theme) => ({
+                                        backgroundColor: isUserFlagged ? alpha(theme.palette.error.main, 0.16) : "inherit",
+                                    })}
+                                >
                                     <TableCell>{u.id}</TableCell>
                                     <TableCell>{u.email}</TableCell>
                                     <TableCell>{u.username || "N/A"}</TableCell>
@@ -203,7 +243,7 @@ export default function ManageUsers() {
                                                 type="number"
                                                 value={discountValue}
                                                 onChange={(e: ChangeEvent<HTMLInputElement>) => handleDiscountChange(u.id, e.target.value)}
-                                                inputProps={{ min: 0, max: 100, step: 1 }}
+                                                slotProps={{ htmlInput: { min: 0, max: 100, step: 1 } }}
                                                 sx={{ width: 90 }}
                                             />
                                             <Button size="small" variant="outlined" onClick={() => handleDiscountSave(u.id)}>
@@ -217,7 +257,7 @@ export default function ManageUsers() {
                                             type="date"
                                             value={discountStartValue}
                                             onChange={(e: ChangeEvent<HTMLInputElement>) => handleDiscountStartChange(u.id, e.target.value)}
-                                            InputLabelProps={{ shrink: true }}
+                                            slotProps={{ inputLabel: { shrink: true } }}
                                             sx={{ width: 150 }}
                                         />
                                     </TableCell>
@@ -227,7 +267,7 @@ export default function ManageUsers() {
                                             type="date"
                                             value={discountEndValue}
                                             onChange={(e: ChangeEvent<HTMLInputElement>) => handleDiscountEndChange(u.id, e.target.value)}
-                                            InputLabelProps={{ shrink: true }}
+                                            slotProps={{ inputLabel: { shrink: true } }}
                                             sx={{ width: 150 }}
                                         />
                                     </TableCell>
@@ -249,11 +289,22 @@ export default function ManageUsers() {
                                         {isAdmin && (
                                             <>
                                                 {isUserFlagged && (
-                                                    <Button size="small" color="success" startIcon={<CheckCircleIcon />} onClick={() => handleUnflag(u.id)} sx={{ mr: 1 }}>
+                                                    <Button
+                                                        size="small"
+                                                        color="success"
+                                                        startIcon={<CheckCircleIcon />}
+                                                        onClick={() => handleUnflag(u.id)}
+                                                        sx={{ mr: 1 }}
+                                                    >
                                                         Review OK
                                                     </Button>
                                                 )}
-                                                <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => handleDelete(u.id)}>
+                                                <Button
+                                                    size="small"
+                                                    color="error"
+                                                    startIcon={<DeleteIcon />}
+                                                    onClick={() => setPendingDeleteId(u.id)}
+                                                >
                                                     Delete
                                                 </Button>
                                             </>
@@ -265,6 +316,24 @@ export default function ManageUsers() {
                     </TableBody>
                 </Table>
             </TableContainer>
+
+            <ConfirmDialog
+                open={pendingDeleteId !== null}
+                title="Delete user?"
+                message="Are you sure? This deletes the user permanently."
+                confirmLabel="Delete"
+                loading={deleting}
+                onConfirm={handleConfirmDelete}
+                onClose={() => setPendingDeleteId(null)}
+            />
+
+            <Snackbar open={Boolean(snackbar)} autoHideDuration={5000} onClose={() => setSnackbar(null)}>
+                {snackbar ? (
+                    <Alert severity={snackbar.severity} onClose={() => setSnackbar(null)}>
+                        {snackbar.message}
+                    </Alert>
+                ) : undefined}
+            </Snackbar>
         </Box>
     );
 }

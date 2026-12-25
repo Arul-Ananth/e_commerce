@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Box, CircularProgress, Toolbar } from "@mui/material";
 import ApiService from "../api/ApiService";
 import { useCart } from "../global_component/cart-context";
+import { LoadingState } from "../components/PageState";
 
 const PENDING_CHECKOUT_ORDER_KEY = "pendingCheckoutOrderId";
 const MAX_STATUS_POLLS = 20;
@@ -58,10 +58,5 @@ export default function CheckoutSuccess() {
         return <Navigate to="/" replace />;
     }
 
-    return (
-        <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Toolbar />
-            <CircularProgress />
-        </Box>
-    );
+    return <LoadingState label="Finalizing checkout..." fullHeight />;
 }

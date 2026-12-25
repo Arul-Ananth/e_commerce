@@ -11,8 +11,7 @@
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
-
-const drawerWidth = 240;
+import { DRAWER_WIDTH } from "../constants/layout";
 
 interface SidebarProps {
     drawerOpen: boolean;
@@ -36,10 +35,10 @@ const Sidebar = ({ drawerOpen, toggleDrawer, categories, selectedCategory, setSe
             onClose={handleClose}
             ModalProps={{ keepMounted: true }}
             sx={{
-                width: drawerOpen ? drawerWidth : 0,
+                width: drawerOpen ? DRAWER_WIDTH : 0,
                 flexShrink: 0,
                 "& .MuiDrawer-paper": {
-                    width: drawerWidth,
+                    width: DRAWER_WIDTH,
                     boxSizing: "border-box",
                     transition: "transform 225ms ease, width 0.3s ease",
                     overflowX: "hidden",

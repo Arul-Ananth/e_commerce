@@ -1,7 +1,7 @@
-﻿import { AppBar, Toolbar, Typography, Button, IconButton, Badge, Box } from "@mui/material";
+﻿import { AppBar, Toolbar, Typography, Button, IconButton, Badge, Box, Link as MuiLink } from "@mui/material";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import MenuIcon from "@mui/icons-material/Menu";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { useCart } from "../global_component/cart-context";
 import { useAuth } from "../global_component/auth-context";
 
@@ -26,13 +26,27 @@ export default function Header({ onMenuClick }: HeaderProps) {
     return (
         <AppBar position="static">
             <Toolbar>
-                <IconButton color="inherit" edge="start" sx={{ mr: 1 }} onClick={() => onMenuClick()}>
+                <IconButton
+                    color="inherit"
+                    edge="start"
+                    aria-label="Toggle category menu"
+                    sx={{ mr: 1 }}
+                    onClick={() => onMenuClick()}
+                >
                     <MenuIcon />
                 </IconButton>
 
-                <Typography variant="h6" sx={{ flexGrow: 1, cursor: "pointer" }} onClick={() => navigate("/")}>
-                    E-Commerce
-                </Typography>
+                <Box sx={{ flexGrow: 1 }}>
+                    <MuiLink
+                        component={RouterLink}
+                        to="/"
+                        color="inherit"
+                        underline="none"
+                        variant="h6"
+                    >
+                        E-Commerce
+                    </MuiLink>
+                </Box>
 
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     {isAuthenticated && user && (
@@ -41,7 +55,11 @@ export default function Header({ onMenuClick }: HeaderProps) {
                         </Typography>
                     )}
 
-                    <IconButton color="inherit" onClick={() => navigate("/checkout")}>
+                    <IconButton
+                        color="inherit"
+                        aria-label="View shopping cart"
+                        onClick={() => navigate("/checkout")}
+                    >
                         <Badge badgeContent={cartCount} color="error">
                             <ShoppingCartIcon />
                         </Badge>

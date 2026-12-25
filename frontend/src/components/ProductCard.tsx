@@ -1,6 +1,6 @@
-﻿import { Card, CardContent, Typography } from "@mui/material";
+﻿import { Card, CardActionArea, CardContent, Typography } from "@mui/material";
 import { LazyLoadImage } from "react-lazy-load-image-component";
-import { Link } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import type { Product } from "../types/models";
 
 interface ProductCardProps {
@@ -11,8 +11,12 @@ function ProductCard({ product }: ProductCardProps) {
     const primaryImage = product.images?.[0] || "";
 
     return (
-        <Link to={`/product/${product.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-            <Card>
+        <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+            <CardActionArea
+                component={RouterLink}
+                to={`/product/${product.id}`}
+                sx={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "stretch" }}
+            >
                 <LazyLoadImage
                     alt={product.name}
                     src={primaryImage}
@@ -21,17 +25,19 @@ function ProductCard({ product }: ProductCardProps) {
                     height="180px"
                     style={{ objectFit: "cover", display: "block" }}
                 />
-                <CardContent>
-                    <Typography variant="h6">{product.name}</Typography>
-                    <Typography variant="body2" sx={{ minHeight: 40 }}>
+                <CardContent sx={{ flexGrow: 1 }}>
+                    <Typography variant="h6" gutterBottom>
+                        {product.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ minHeight: 40, mb: 1 }}>
                         {product.description}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                         Category: {product.category}
                     </Typography>
                 </CardContent>
-            </Card>
-        </Link>
+            </CardActionArea>
+        </Card>
     );
 }
 
