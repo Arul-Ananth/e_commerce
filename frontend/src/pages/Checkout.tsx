@@ -90,13 +90,29 @@ export default function Checkout() {
     };
 
     const handleQtyDecrease = (id: number, qty: number) => {
+        setError("");
         const next = Math.max(1, (qty || 1) - 1);
-        updateQuantity(id, next).catch((e: unknown) => console.error("Failed to decrease quantity", e));
+        updateQuantity(id, next).catch((e: unknown) => {
+            console.error("Failed to decrease quantity", e);
+            setError(extractApiErrorMessage(e, "Failed to update item quantity."));
+        });
     };
 
     const handleQtyIncrease = (id: number, qty: number) => {
+        setError("");
         const next = (qty || 0) + 1;
-        updateQuantity(id, next).catch((e: unknown) => console.error("Failed to increase quantity", e));
+        updateQuantity(id, next).catch((e: unknown) => {
+            console.error("Failed to increase quantity", e);
+            setError(extractApiErrorMessage(e, "Failed to update item quantity."));
+        });
+    };
+
+    const handleRemoveItem = (id: number) => {
+        setError("");
+        removeFromCart(id).catch((e: unknown) => {
+            console.error("Failed to remove item", e);
+            setError(extractApiErrorMessage(e, "Failed to remove item from cart."));
+        });
     };
 
     if (loading) {
@@ -173,14 +189,14 @@ export default function Checkout() {
                                                             color="error"
                                                             size="small"
                                                             aria-label={`Remove ${item.title} from cart`}
-                                                            onClick={() => removeFromCart(item.id)}
+                                                            onClick={() => handleRemoveItem(item.id)}
                                                         >
                                                             <DeleteOutlineIcon fontSize="small" />
                                                         </IconButton>
                                                     </Stack>
                                                 }
                                             >
-                                                <ListItemAvatar>
+                                                <ListItemAvatar sx={{ mr: 2 }}>
                                                     <Avatar variant="rounded" src={item.imageUrl} alt={item.title} sx={{ width: 56, height: 56 }} />
                                                 </ListItemAvatar>
                                                 <ListItemText

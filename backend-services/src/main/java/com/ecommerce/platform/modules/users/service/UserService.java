@@ -68,6 +68,9 @@ public class UserService {
         var target = getExistingUser(id);
         enforceManagerTargetRestrictions(actor, target);
 
+        if (request.percentage().signum() > 0 && request.startDate() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate is required when percentage is greater than 0");
+        }
         if (request.startDate() != null && request.endDate() != null && request.endDate().isBefore(request.startDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "endDate cannot be before startDate");
         }

@@ -83,7 +83,6 @@ export interface ProductPayload {
     category: string;
     price: number;
     images: string[];
-    discounts?: Discount[];
 }
 
 export interface ReviewPayload {

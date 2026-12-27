@@ -7,6 +7,21 @@ import ApiService, { extractApiErrorMessage } from "../api/ApiService";
 import FormCard from "../components/FormCard";
 import type { LoginRequest } from "../types/models";
 
+function resolveSafeRedirect(rawTarget: string | null): string {
+    if (!rawTarget) {
+        return "/";
+    }
+    try {
+        const decoded = decodeURIComponent(rawTarget);
+        if (decoded.startsWith("/") && !decoded.startsWith("//")) {
+            return decoded;
+        }
+    } catch {
+        return "/";
+    }
+    return "/";
+}
+
 export default function Login() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -36,8 +51,7 @@ export default function Login() {
             }
 
             login(response.token, response.user);
-            const redirectPath = decodeURIComponent(from);
-            navigate(redirectPath, { replace: true });
+            navigate(resolveSafeRedirect(from), { replace: true });
         } catch (err) {
             console.error("Login Error:", err);
             setError(extractApiErrorMessage(err, "Invalid email or password"));

@@ -54,7 +54,7 @@ export default function ManageUsers() {
     const [error, setError] = useState<string | null>(null);
     const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [snackbar, setSnackbar] = useState<{ severity: "error" | "warning"; message: string } | null>(null);
+    const [snackbar, setSnackbar] = useState<{ severity: "success" | "error" | "warning"; message: string } | null>(null);
     const { user: currentUser } = useAuth();
 
     const isAdmin = hasRole(currentUser, "ROLE_ADMIN");
@@ -133,17 +133,22 @@ export default function ManageUsers() {
         setDiscountEndEdits((prev) => ({ ...prev, [id]: value }));
     };
 
-    const handleDiscountSave = async (id: number) => {
-        const rawValue = discountEdits[id];
-        const percentage = rawValue === "" || rawValue === undefined ? 0 : Number(rawValue);
+    const handleDiscountSave = async (u: User) => {
+        const id = u.id;
+        const rawValue = discountEdits[id] ?? String(u.userDiscountPercentage ?? 0);
+        const percentage = rawValue === "" ? 0 : Number(rawValue);
         if (Number.isNaN(percentage) || percentage < 0 || percentage > 100) {
             setSnackbar({ severity: "warning", message: "Discount must be a number between 0 and 100." });
             return;
         }
-        const startDate = discountStartEdits[id];
-        const endDate = discountEndEdits[id];
+        const startDate = discountStartEdits[id] ?? (u.userDiscountStartDate ?? "");
+        const endDate = discountEndEdits[id] ?? (u.userDiscountEndDate ?? "");
         if (percentage > 0 && !startDate) {
             setSnackbar({ severity: "warning", message: "Start date is required for a discount." });
+            return;
+        }
+        if (startDate && endDate && endDate < startDate) {
+            setSnackbar({ severity: "warning", message: "End date cannot be before start date." });
             return;
         }
         try {
@@ -164,6 +169,7 @@ export default function ManageUsers() {
                 return next;
             });
             await loadUsers({ resetEdits: true, surfaceError: false });
+            setSnackbar({ severity: "success", message: `Discount updated for ${u.email}.` });
         } catch (err) {
             setSnackbar({ severity: "error", message: extractApiErrorMessage(err, "Failed to update discount.") });
         }
@@ -246,7 +252,7 @@ export default function ManageUsers() {
                                                 slotProps={{ htmlInput: { min: 0, max: 100, step: 1 } }}
                                                 sx={{ width: 90 }}
                                             />
-                                            <Button size="small" variant="outlined" onClick={() => handleDiscountSave(u.id)}>
+                                            <Button size="small" variant="outlined" onClick={() => handleDiscountSave(u)}>
                                                 Save
                                             </Button>
                                         </Box>

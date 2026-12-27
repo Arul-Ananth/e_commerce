@@ -2,6 +2,7 @@
 import type { ChangeEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
+    Alert,
     Box,
     Typography,
     Button,
@@ -9,6 +10,7 @@ import {
     Card,
     CardMedia,
     Rating,
+    Snackbar,
     Stack,
     Radio,
     RadioGroup,
@@ -20,7 +22,7 @@ import { alpha } from "@mui/material/styles";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import FlashOnIcon from "@mui/icons-material/FlashOn";
 
-import { fetchProduct, fetchReviews } from "../api/ApiService";
+import { fetchProduct, fetchReviews, extractApiErrorMessage } from "../api/ApiService";
 import { useCart } from "../context/cart-context";
 import { useAuth } from "../context/auth-context";
 import { redirectToLogin } from "../utils/authUtils";
@@ -56,6 +58,7 @@ function ProductDetails() {
     const [hasUserSelectedDiscount, setHasUserSelectedDiscount] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
+    const [cartFeedback, setCartFeedback] = useState<{ severity: "success" | "error"; message: string } | null>(null);
 
     const { addToCart } = useCart();
     const { isAuthenticated, user } = useAuth();
@@ -103,18 +106,6 @@ function ProductDetails() {
 
     const activeDiscounts = useMemo(() => (product?.discounts ? product.discounts.filter(isDiscountActive) : []), [product]);
 
-    const calculatePrice = (): number => {
-        if (!product) {
-            return 0;
-        }
-        if (!selectedDiscount) {
-            return Number(product.price);
-        }
-
-        const discountAmount = (Number(product.price) * selectedDiscount.percentage) / 100;
-        return Number((Number(product.price) - discountAmount).toFixed(2));
-    };
-
     const isUserDiscountActive = (): boolean => {
         const percentage = user?.userDiscountPercentage || 0;
         if (percentage <= 0 || !user?.userDiscountStartDate) {
@@ -130,26 +121,47 @@ function ProductDetails() {
         return !end || end >= today;
     };
 
-    const handleAddToCart = async () => {
+    const activeUserDiscountPercentage = isUserDiscountActive() ? Number(user?.userDiscountPercentage || 0) : 0;
+    const totalDiscountPercentage = Math.min(100, (selectedDiscount?.percentage || 0) + activeUserDiscountPercentage);
+
+    const calculatePrice = (): number => {
         if (!product) {
-            return;
+            return 0;
+        }
+        if (totalDiscountPercentage <= 0) {
+            return Number(product.price);
+        }
+
+        const discountAmount = (Number(product.price) * totalDiscountPercentage) / 100;
+        return Number((Number(product.price) - discountAmount).toFixed(2));
+    };
+
+    const handleAddToCart = async (redirectTarget?: string): Promise<boolean> => {
+        if (!product) {
+            return false;
+        }
+        if (!isAuthenticated) {
+            redirectToLogin(navigate, redirectTarget ?? `/product/${product.id}`);
+            return false;
         }
 
         try {
-            const discountId = selectedDiscount?.id ?? null;
+            const discountId = selectedDiscount?.id ?? (hasUserSelectedDiscount ? 0 : null);
             await addToCart(product, 1, discountId);
+            setCartFeedback({ severity: "success", message: "Added to cart." });
+            return true;
         } catch (error) {
             console.error("Error adding to cart:", error);
+            setCartFeedback({ severity: "error", message: extractApiErrorMessage(error, "Failed to add item to cart.") });
+            return false;
         }
     };
 
     const handleBuyNow = async () => {
-        if (!isAuthenticated) {
-            redirectToLogin(navigate, "/checkout");
-            return;
+        const added = await handleAddToCart("/checkout");
+        if (added) {
+            navigate("/checkout");
         }
-        await handleAddToCart();
-        navigate("/checkout");
     };
 
     const handleDiscountChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -272,22 +284,22 @@ function ProductDetails() {
                         <PriceDisplay
                             originalPrice={Number(product.price)}
                             finalPrice={calculatePrice()}
-                            hasDiscount={Boolean(selectedDiscount)}
+                            hasDiscount={totalDiscountPercentage > 0}
                             size="large"
                         />
-                        {isUserDiscountActive() && (
+                        {activeUserDiscountPercentage > 0 && (
                             <Box sx={{ mt: 1 }}>
-                                <DiscountChip label={`User discount (-${user?.userDiscountPercentage}%)`} showIcon />
+                                <DiscountChip label={`User discount (-${activeUserDiscountPercentage}%)`} showIcon />
                             </Box>
                         )}
                     </Box>
 
                     <Stack spacing={2} sx={{ mt: 2, maxWidth: 400 }}>
                         <Stack direction="row" spacing={2}>
-                            <Button variant="contained" color="primary" startIcon={<AddShoppingCartIcon />} onClick={handleAddToCart} sx={{ flexGrow: 1 }}>
+                            <Button variant="contained" color="primary" startIcon={<AddShoppingCartIcon />} onClick={() => void handleAddToCart()} sx={{ flexGrow: 1 }}>
                                 Add to Cart
                             </Button>
-                            <Button variant="contained" color="warning" startIcon={<FlashOnIcon />} onClick={handleBuyNow} sx={{ flexGrow: 1 }}>
+                            <Button variant="contained" color="warning" startIcon={<FlashOnIcon />} onClick={() => void handleBuyNow()} sx={{ flexGrow: 1 }}>
                                 Buy Now
                             </Button>
                         </Stack>
@@ -315,6 +327,13 @@ function ProductDetails() {
                     ))
                 )}
             </Box>
+            <Snackbar open={Boolean(cartFeedback)} autoHideDuration={4000} onClose={() => setCartFeedback(null)}>
+                {cartFeedback ? (
+                    <Alert severity={cartFeedback.severity} onClose={() => setCartFeedback(null)}>
+                        {cartFeedback.message}
+                    </Alert>
+                ) : undefined}
+            </Snackbar>
         </Box>
     );
 }

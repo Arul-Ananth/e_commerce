@@ -1,11 +1,11 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Box, TextField, Button, Grid, MenuItem, Stack, CircularProgress } from "@mui/material";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import { useNavigate } from "react-router-dom";
 import { addProduct, uploadImage, extractApiErrorMessage } from "../../api/ApiService";
 import FormCard from "../../components/FormCard";
-import type { Discount, ProductPayload } from "../../types/models";
+import type { ProductPayload } from "../../types/models";
 
 const CATEGORIES = ["Electronics", "Fashion", "Home", "Beauty", "Books", "Toys"];
 
@@ -15,13 +15,11 @@ interface AddProductForm {
     price: string;
     category: string;
     imageUrl: string;
-    discountPercentage: string;
-    discountStartDate: string;
-    discountEndDate: string;
 }
 
 function AddProduct() {
     const navigate = useNavigate();
+    const redirectTimerRef = useRef<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
@@ -33,10 +31,15 @@ function AddProduct() {
         price: "",
         category: "",
         imageUrl: "",
-        discountPercentage: "",
-        discountStartDate: "",
-        discountEndDate: "",
     });
+
+    useEffect(() => {
+        return () => {
+            if (redirectTimerRef.current !== null) {
+                window.clearTimeout(redirectTimerRef.current);
+            }
+        };
+    }, []);
 
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -76,31 +79,17 @@ function AddProduct() {
 
         setLoading(true);
         try {
-
-            const hasDiscount = formData.discountPercentage !== "" && formData.discountStartDate !== "";
-            const discounts: Discount[] = hasDiscount
-                ? [
-                      {
-                          description: "Admin Discount",
-                          percentage: Number(formData.discountPercentage),
-                          startDate: formData.discountStartDate,
-                          endDate: formData.discountEndDate || null,
-                      },
-                  ]
-                : [];
-
             const payload: ProductPayload = {
                 name: formData.name,
                 description: formData.description,
                 category: formData.category,
                 price,
                 images: [formData.imageUrl],
-                discounts,
             };
 
             await addProduct(payload);
             setSuccess(true);
-            setTimeout(() => navigate("/"), 2000);
+            redirectTimerRef.current = window.setTimeout(() => navigate("/"), 2000);
         } catch (err) {
             console.error(err);
             setError(extractApiErrorMessage(err, "Failed to add product."));
@@ -156,40 +145,6 @@ function AddProduct() {
                             slotProps={{ input: { readOnly: true } }}
                             helperText="Upload an image to generate this URL automatically"
                         />
-                    </Grid>
-
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                        <TextField
-                            fullWidth
-                            label="Discount Percentage"
-                            name="discountPercentage"
-                            type="number"
-                            value={formData.discountPercentage}
-                            onChange={handleChange}
-                        />
-                    </Grid>
-
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                        <Stack spacing={2}>
-                            <TextField
-                                fullWidth
-                                label="Discount Start Date"
-                                name="discountStartDate"
-                                type="date"
-                                value={formData.discountStartDate}
-                                onChange={handleChange}
-                                slotProps={{ inputLabel: { shrink: true } }}
-                            />
-                            <TextField
-                                fullWidth
-                                label="Discount End Date"
-                                name="discountEndDate"
-                                type="date"
-                                value={formData.discountEndDate}
-                                onChange={handleChange}
-                                slotProps={{ inputLabel: { shrink: true } }}
-                            />
-                        </Stack>
                     </Grid>
 
                     <Grid size={{ xs: 12 }}>
