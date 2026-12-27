@@ -191,16 +191,16 @@ INSERT INTO product (name, description, category, price) VALUES
 ('Bluetooth Speaker', 'Portable speaker with deep bass', 'Electronics', 79.99);
 
 INSERT INTO product_images (product_id, images) VALUES
-(1, 'http://localhost:8080/images/laptop1.jpg'), (1, 'http://localhost:8080/images/laptop2.jpg'),
-(2, 'http://localhost:8080/images/earbuds1.jpg'), (2, 'http://localhost:8080/images/earbuds2.jpg'),
-(3, 'http://localhost:8080/images/wallet1.jpg'), (3, 'http://localhost:8080/images/wallet2.jpg'),
-(4, 'http://localhost:8080/images/phone1.jpg'), (4, 'http://localhost:8080/images/phone2.jpg'),
-(5, 'http://localhost:8080/images/watch1.jpg'), (5, 'http://localhost:8080/images/watch2.jpg'),
-(6, 'http://localhost:8080/images/shoes1.jpg'), (6, 'http://localhost:8080/images/shoes2.jpg'),
-(7, 'http://localhost:8080/images/chair1.jpg'), (7, 'http://localhost:8080/images/chair2.jpg'),
-(8, 'http://localhost:8080/images/backpack1.jpg'), (8, 'http://localhost:8080/images/backpack2.jpg'),
-(9, 'http://localhost:8080/images/sunglasses1.jpg'), (9, 'http://localhost:8080/images/sunglasses2.jpg'),
-(10, 'http://localhost:8080/images/speaker1.jpg'), (10, 'http://localhost:8080/images/speaker2.jpg');
+(1, '/images/laptop1.jpg'), (1, '/images/laptop2.jpg'),
+(2, '/images/earbuds1.jpg'), (2, '/images/earbuds2.jpg'),
+(3, '/images/wallet1.jpg'), (3, '/images/wallet2.jpg'),
+(4, '/images/phone1.jpg'), (4, '/images/phone2.jpg'),
+(5, '/images/watch1.jpg'), (5, '/images/watch2.jpg'),
+(6, '/images/shoes1.jpg'), (6, '/images/shoes2.jpg'),
+(7, '/images/chair1.jpg'), (7, '/images/chair2.jpg'),
+(8, '/images/backpack1.jpg'), (8, '/images/backpack2.jpg'),
+(9, '/images/sunglasses1.jpg'), (9, '/images/sunglasses2.jpg'),
+(10, '/images/speaker1.jpg'), (10, '/images/speaker2.jpg');
 
 INSERT INTO review (`user`, comment, rating, product_id) VALUES
 ('Alice', 'Fantastic performance!', 5, 1),
