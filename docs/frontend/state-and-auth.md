@@ -2,7 +2,7 @@
 
 ## AuthContext
 
-Source: `frontend/src/global_component/AuthContext.tsx`
+Source: `frontend/src/context/AuthContext.tsx` (hook in `frontend/src/context/auth-context.ts`, helpers in `frontend/src/utils/authUtils.ts`)
 
 Responsibilities:
 
@@ -23,7 +23,7 @@ Behavior notes:
 
 ## CartContext
 
-Source: `frontend/src/global_component/CartContext.tsx`
+Source: `frontend/src/context/CartContext.tsx` (hook in `frontend/src/context/cart-context.ts`)
 
 Responsibilities:
 
@@ -32,12 +32,22 @@ Responsibilities:
 - performs optimistic updates before syncing with backend responses
 - logs the user out when cart requests return `401` or `403`
 
+## Theme & Color Scheme
+
+Source: `frontend/src/theme/theme.ts` and `frontend/src/theme/AppThemeProvider.tsx`
+
+- Uses MUI v7 `cssVariables: { colorSchemeSelector: "data" }` with `colorSchemes: { light: true, dark: true }`.
+- Defaults to `defaultMode="system"` with `<CssBaseline enableColorScheme />` so the app follows OS light/dark mode automatically.
+- `Header` includes a `System → Light → Dark` toggle powered by `useColorScheme()`.
+- Configures global React Router `LinkBehavior` (`frontend/src/components/LinkBehavior.tsx`) on `MuiLink` and `MuiButtonBase`.
+
 ## Role-Based Access
 
-Role guards are implemented through:
+Route guards live under `frontend/src/routes/`:
 
-- `RoleRoute`
-- `AdminRoute`
-- `ManagerRoute`
+- `ProtectedRoute` (any authenticated user)
+- `RoleRoute` (shared role checker)
+- `AdminRoute` (`ROLE_ADMIN`)
+- `ManagerRoute` (`ROLE_ADMIN`, `ROLE_MANAGER`)
 
 The effective roles are taken from the authenticated user stored in `AuthContext`.

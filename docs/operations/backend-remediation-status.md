@@ -34,7 +34,7 @@ Date: 2026-07-05
 
 ## Validation Snapshot
 - The backend targets Spring Boot 4.1 and Java 25.
-- `mvn test` passes all 9 unit and architecture tests on Java 25.
+- `mvn test` passes all 23 unit and architecture tests on Java 25.
 - Maven Failsafe discovers all 8 `*IT` integration-test classes during `mvn verify`.
 - Full integration execution requires Docker; the latest local verification reached all 8 classes but could not start MySQL because Docker was unavailable.
 - The packaged Boot 4.1 application starts successfully against the local MySQL 8.4 schema. Redis was unavailable during that smoke check, so Actuator correctly reported an unhealthy dependency.

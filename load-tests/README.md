@@ -92,10 +92,11 @@ k6 run -e BASE_URL=http://localhost:8080 -e CREATE_USERS=true auth-cart.js
 
 The original quick-start above is still valid for smoke, browse, and normal cart checks. The expanded suite adds backend breaking-point, checkout, webhook, contention, soak, abuse, and upload tests for laptop-local runs.
 
-Use the backend fake payment gateway for checkout tests:
+Use the backend fake payment gateway for checkout tests (or start the backend with `./start-wsl.sh --backend-only --loadtest --flush-redis`):
 
 ```bash
 APP_PAYMENT_GATEWAY=loadtest
+APP_LOADTEST_PAYMENT_ENABLED=true
 APP_LOADTEST_PAYMENT_DELAY_MS=50
 APP_LOADTEST_PAYMENT_FAILURE_RATE=0
 APP_LOADTEST_PAYMENT_WEBHOOK_SECRET=loadtest-secret

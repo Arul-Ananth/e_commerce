@@ -34,7 +34,7 @@ APP_PAYMENT_GATEWAY=stripe
 APP_PAYMENT_DEFAULT_CURRENCY=usd
 APP_MEDIA_UPLOAD_DIR=../imageResource/
 APP_MEDIA_RESOURCE_LOCATION=file:../imageResource/
-APP_MEDIA_PUBLIC_BASE_URL=http://localhost:8080/images/
+APP_MEDIA_PUBLIC_BASE_URL=/images/
 ```
 
 ## Redis Cache Notes
@@ -86,7 +86,18 @@ APP_RAZORPAY_CHECKOUT_BASE_URL=http://localhost:5173/checkout/razorpay
 
 ## WSL/Linux Local Run
 
-Run the whole stack inside WSL/Linux when possible:
+You can start MySQL, Redis, the Spring Boot backend, and the React frontend in one command from the repo root in WSL:
+
+```bash
+cd /mnt/c/Dev/e_commerce
+chmod +x start-wsl.sh
+./start-wsl.sh
+
+# Or backend-only with the local load-test payment gateway enabled:
+./start-wsl.sh --backend-only --loadtest --flush-redis
+```
+
+Or start each component manually inside WSL/Linux:
 
 ```bash
 redis-cli ping
@@ -160,6 +171,7 @@ Use this local-only gateway for k6 checkout capacity tests. It avoids Stripe/Raz
 
 ```properties
 APP_PAYMENT_GATEWAY=loadtest
+APP_LOADTEST_PAYMENT_ENABLED=true
 APP_LOADTEST_PAYMENT_DELAY_MS=50
 APP_LOADTEST_PAYMENT_FAILURE_RATE=0
 APP_LOADTEST_PAYMENT_WEBHOOK_SECRET=loadtest-secret

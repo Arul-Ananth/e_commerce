@@ -26,9 +26,7 @@ Redis failures are not treated as application-fatal. The custom cache error hand
 - `categories`
 - `productImages`
 - `productReviews`
-- `productDiscounts`
 - `userCart`
-- `userRoles`
 
 ## TTL Policy
 
@@ -38,7 +36,7 @@ One global default TTL is configured with:
 app.cache.default-ttl-minutes=10
 ```
 
-Specific cache names can override the default in `RedisCacheConfig`. The current short-lived overrides are `userCart` and `userRoles`.
+Specific cache names can override the default in `RedisCacheConfig`. The current short-lived override is `userCart`.
 
 TTL is a fallback cleanup mechanism. Correctness depends on explicit eviction after MySQL writes.
 

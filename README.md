@@ -158,14 +158,13 @@ The Nginx deployment assets live under `nginx/`.
 - Deploy script: `nginx/deploy_wsl.sh`
 - Backend upstream config: `nginx/backend-upstream.conf`
 
-The Nginx site template proxies both `/api` and `/auth` using the `__BACKEND_UPSTREAM__` placeholder, which the deploy script renders from `nginx/backend-upstream.conf`.
+The Nginx site template proxies `/api`, `/auth`, and `/images` (`location ^~ /images/`) using the `__BACKEND_UPSTREAM__` placeholder configured in `nginx/backend-upstream.conf`.
 
-The deploy script also:
+`nginx/deploy_wsl.sh` focuses strictly on fast frontend static deployment:
 
-- builds the frontend
-- deploys static assets under `/var/www/commerce-platform/frontend/dist`
-- renders the Nginx site file
-- validates the upstream placeholder usage
+- builds `frontend/` with `npm run build` (optional `--skip-build` flag)
+- verifies `frontend/dist/index.html` exists
+- syncs static assets into `/var/www/commerce-platform/frontend/dist` via `rsync`
 
 ## Seeded Accounts
 

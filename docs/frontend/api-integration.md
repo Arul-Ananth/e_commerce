@@ -1,6 +1,6 @@
 # Frontend API Integration
 
-Source of truth: `frontend/src/api/ApiService.tsx`
+Source of truth: `frontend/src/api/ApiService.ts`
 
 ## API Prefixes
 
@@ -30,15 +30,15 @@ Source of truth: `frontend/src/api/ApiService.tsx`
 - `DELETE /api/v1/cart/items/{productId}`
 - `DELETE /api/v1/cart`
 - `POST /api/v1/checkout`
+- `GET /api/v1/checkout/{orderId}`
 
 ### Admin and Manager
-- product create/update/delete endpoints
-- user management endpoints under `/api/v1/users`
-- image upload endpoint under `/api/v1/images/upload`
+- product create/update/delete endpoints under `/api/v1/products`
+- user management endpoints under `/api/v1/users` (including `PATCH /api/v1/users/{id}/discount`, `PATCH /api/v1/users/{id}/employee`, `POST /api/v1/users/managers`)
+- image upload endpoint under `/api/v1/images/upload` (returns relative `/images/<uuid>.<ext>` URLs by default)
 
 ## Known Coupling Points
 
-- `fetchProducts()` requests `size=100`, matching the current backend validation cap
-- `getAllUsers()` currently requests `size=200`, which does not match the backend max page size of `100`
-- checkout expects a `checkoutUrl` in the backend response and redirects the browser to it
-- unauthorized Axios responses trigger the shared logout flow through the response interceptor
+- Both `fetchProducts()` and `getAllUsers()` request `size=100`, matching the backend max page size of `100`.
+- Checkout expects a `checkoutUrl` in the backend response and redirects the browser to it.
+- Unauthorized (`401`) Axios responses trigger the shared logout flow through the response interceptor.
