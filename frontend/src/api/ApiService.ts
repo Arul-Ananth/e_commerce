@@ -14,8 +14,11 @@ import type {
     User,
 } from "../types/models";
 
-const API_PREFIX = import.meta.env.VITE_API_PREFIX || "/api/v1";
-const AUTH_PREFIX = import.meta.env.VITE_AUTH_PREFIX || "/auth";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const API_PREFIX =
+    import.meta.env.VITE_API_PREFIX || (API_BASE_URL ? `${API_BASE_URL}/api/v1` : "/api/v1");
+const AUTH_PREFIX =
+    import.meta.env.VITE_AUTH_PREFIX || (API_BASE_URL ? `${API_BASE_URL}/auth` : "/auth");
 
 const api = axios.create({
     baseURL: API_PREFIX,
