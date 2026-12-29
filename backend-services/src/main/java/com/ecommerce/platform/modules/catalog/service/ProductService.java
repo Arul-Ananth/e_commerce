@@ -1,6 +1,7 @@
 package com.ecommerce.platform.modules.catalog.service;
 
 import com.ecommerce.platform.common.dto.PageResponse;
+import com.ecommerce.platform.common.media.MediaUrlResolver;
 import com.ecommerce.platform.config.CacheNames;
 import com.ecommerce.platform.modules.catalog.dto.request.ProductUpsertRequest;
 import com.ecommerce.platform.modules.catalog.dto.response.DiscountResponse;
@@ -9,6 +10,7 @@ import com.ecommerce.platform.modules.catalog.dto.response.ProductResponse;
 import com.ecommerce.platform.modules.catalog.model.Product;
 import com.ecommerce.platform.modules.catalog.repository.ProductImageRow;
 import com.ecommerce.platform.modules.catalog.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -31,9 +33,14 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final String mediaPublicBaseUrl;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            @Value("${app.media.public-base-url:/images/}") String mediaPublicBaseUrl
+    ) {
         this.productRepository = productRepository;
+        this.mediaPublicBaseUrl = MediaUrlResolver.normalizeBaseUrl(mediaPublicBaseUrl);
     }
 
     @Transactional(readOnly = true)
@@ -140,7 +147,9 @@ public class ProductService {
                 product.getDescription(),
                 product.getCategory(),
                 product.getPrice(),
-                List.copyOf(product.getImages()),
+                product.getImages().stream()
+                        .map(image -> MediaUrlResolver.resolveMediaUrl(image, mediaPublicBaseUrl))
+                        .toList(),
                 product.getDiscounts().stream()
                         .map(discount -> new DiscountResponse(
                                 discount.getId(),
@@ -167,7 +176,10 @@ public class ProductService {
                 .collect(Collectors.groupingBy(
                         ProductImageRow::productId,
                         LinkedHashMap::new,
-                        Collectors.mapping(ProductImageRow::imageUrl, Collectors.toList())
+                        Collectors.mapping(
+                                row -> MediaUrlResolver.resolveMediaUrl(row.imageUrl(), mediaPublicBaseUrl),
+                                Collectors.toList()
+                        )
                 ));
 
         imagesByProductId.putAll(groupedImages);
@@ -187,7 +199,10 @@ public class ProductService {
         }
 
         for (ProductImageRow row : productRepository.findImageRowsByProductIds(productIds)) {
-            primaryImages.computeIfAbsent(row.productId(), ignored -> row.imageUrl());
+            primaryImages.computeIfAbsent(
+                    row.productId(),
+                    ignored -> MediaUrlResolver.resolveMediaUrl(row.imageUrl(), mediaPublicBaseUrl)
+            );
         }
 
         return primaryImages;

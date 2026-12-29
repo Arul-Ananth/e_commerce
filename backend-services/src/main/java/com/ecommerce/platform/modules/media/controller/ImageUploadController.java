@@ -1,5 +1,6 @@
 package com.ecommerce.platform.modules.media.controller;
 
+import com.ecommerce.platform.common.media.MediaUrlResolver;
 import com.ecommerce.platform.modules.media.dto.ImageUploadResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,15 +15,21 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 @RestController
 @RequestMapping("/api/v1/images")
@@ -36,18 +43,28 @@ public class ImageUploadController {
             "image/webp", ".webp"
     );
 
+    private final String mediaStorage;
     private final Path uploadDir;
     private final String publicBaseUrl;
+    private final String azureBlobSasToken;
     private final long maxUploadBytes;
+    private final HttpClient httpClient;
 
     public ImageUploadController(
+            @Value("${app.media.storage:local}") String mediaStorage,
             @Value("${app.media.upload-dir}") String uploadDir,
-            @Value("${app.media.public-base-url}") String publicBaseUrl,
+            @Value("${app.media.public-base-url:/images/}") String publicBaseUrl,
+            @Value("${app.media.azure-blob-sas-token:}") String azureBlobSasToken,
             @Value("${app.media.max-upload-bytes:5242880}") long maxUploadBytes
     ) {
+        this.mediaStorage = mediaStorage == null ? "local" : mediaStorage.trim();
         this.uploadDir = Path.of(uploadDir).toAbsolutePath().normalize();
-        this.publicBaseUrl = publicBaseUrl.endsWith("/") ? publicBaseUrl : publicBaseUrl + "/";
+        this.publicBaseUrl = MediaUrlResolver.normalizeBaseUrl(publicBaseUrl);
+        this.azureBlobSasToken = azureBlobSasToken == null ? "" : azureBlobSasToken.trim();
         this.maxUploadBytes = maxUploadBytes;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
     }
 
     @PostMapping("/upload")
@@ -63,6 +80,11 @@ public class ImageUploadController {
             String extension = ALLOWED_EXTENSIONS.get(contentType);
             String newFilename = UUID.randomUUID() + extension;
 
+            if (isAzureBlobStorage()) {
+                uploadToAzureBlob(newFilename, contentType, bytes);
+                return ResponseEntity.ok(new ImageUploadResponse(publicBaseUrl + newFilename));
+            }
+
             Files.createDirectories(uploadDir);
             Path target = uploadDir.resolve(newFilename).normalize();
             if (!target.startsWith(uploadDir)) {
@@ -72,8 +94,43 @@ public class ImageUploadController {
             Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
             return ResponseEntity.ok(new ImageUploadResponse(publicBaseUrl + newFilename));
         } catch (IOException e) {
-            log.error("Failed to store uploaded image in {}", uploadDir, e);
+            log.error("Failed to store uploaded image", e);
             throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to upload image");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted while uploading image to external storage", e);
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to upload image");
+        }
+    }
+
+    private boolean isAzureBlobStorage() {
+        return "azure-blob".equalsIgnoreCase(mediaStorage);
+    }
+
+    private void uploadToAzureBlob(String filename, String contentType, byte[] bytes)
+            throws IOException, InterruptedException {
+        if (azureBlobSasToken.isBlank() || (!publicBaseUrl.startsWith("https://") && !publicBaseUrl.startsWith("http://"))) {
+            log.warn("Rejecting upload for {}: azure-blob storage requires an absolute app.media.public-base-url and app.media.azure-blob-sas-token", filename);
+            throw new ResponseStatusException(
+                    SERVICE_UNAVAILABLE,
+                    "Azure Blob upload is not configured (set APP_MEDIA_PUBLIC_BASE_URL and APP_MEDIA_AZURE_BLOB_SAS_TOKEN)"
+            );
+        }
+
+        String sasQuery = azureBlobSasToken.startsWith("?") ? azureBlobSasToken.substring(1) : azureBlobSasToken;
+        URI blobUri = URI.create(publicBaseUrl + filename + "?" + sasQuery);
+
+        HttpRequest request = HttpRequest.newBuilder(blobUri)
+                .timeout(Duration.ofSeconds(15))
+                .header("x-ms-blob-type", "BlockBlob")
+                .header("Content-Type", contentType)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(bytes))
+                .build();
+
+        HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.error("Azure Blob upload failed for {} with HTTP {}", filename, response.statusCode());
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to upload image to blob storage");
         }
     }
 
